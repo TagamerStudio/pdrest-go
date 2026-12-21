@@ -8,6 +8,17 @@ while on `v0.x`, breaking changes bump the minor version.
 
 ## [Unreleased]
 
+### Changed
+
+- Clarified that redirects are not followed only by the internally created
+  HTTP client, and that `APIError.Envelope` requires a non-empty `Error.Code`.
+
+### Fixed
+
+- `NewClient` base URL validation errors no longer echo the raw base URL or
+  userinfo/query secrets; malformed URLs report only the underlying parse
+  error.
+
 ## [0.4.1] - 2026-12-21
 
 ### Changed

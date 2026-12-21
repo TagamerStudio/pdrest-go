@@ -206,18 +206,6 @@ func TestNormalizeBaseURL(t *testing.T) {
 	}
 }
 
-func TestRedactUserinfo(t *testing.T) {
-	if got := redactUserinfo("http://user:pass@host:17993"); got != "http://xxxxx@host:17993" {
-		t.Fatalf("unexpected redacted URL: %q", got)
-	}
-	if got := redactUserinfo("no-scheme-value"); got != "no-scheme-value" {
-		t.Fatalf("unexpected result without scheme: %q", got)
-	}
-	if got := redactUserinfo("http://host:17993"); got != "http://host:17993" {
-		t.Fatalf("unexpected result without userinfo: %q", got)
-	}
-}
-
 func TestValidatePort(t *testing.T) {
 	if _, err := validatePort("17993"); err != nil {
 		t.Fatalf("unexpected error: %v", err)

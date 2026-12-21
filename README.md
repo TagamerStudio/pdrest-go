@@ -130,15 +130,16 @@ damage meter field follows the official documentation spelling
 ## Errors
 
 HTTP errors are returned as `*APIError` with `StatusCode`, `Method`, `Path`
-and `ResponseBody`. When the response body follows the documented error
-envelope (`{"Error": {"Code", "Message", "Details"}}`), it is additionally
-exposed through the typed `Envelope *ErrorEnvelope` field; non-envelope
-bodies leave it nil and remain available via `ResponseBody`. Error bodies are
-capped at 64 KiB, so bodies larger than 64 KiB are truncated and `Envelope` can
-be nil even when the body follows the envelope shape. Successful response
-bodies are capped at 10 MiB; larger responses fail with an error and the
-limit is not configurable. Redirect responses (3xx) surface as `*APIError`
-instead of being followed.
+and `ResponseBody`. When a JSON error envelope with a non-empty `Error.Code`
+(`{"Error": {"Code", "Message", "Details"}}`) is received, it is additionally
+exposed through the typed `Envelope *ErrorEnvelope` field; other bodies leave
+it nil and remain available via `ResponseBody`. Error bodies are capped at
+64 KiB, so bodies larger than 64 KiB are truncated and `Envelope` can be nil
+even when the body follows the envelope shape. Successful response bodies are
+capped at 10 MiB; larger responses fail with an error and the limit is not
+configurable. The internally created HTTP client does not follow redirects,
+so 3xx responses surface as `*APIError`; a client injected via
+`WithHTTPClient` keeps its own redirect policy.
 
 ## Platform support
 
