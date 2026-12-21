@@ -897,6 +897,23 @@ func TestClient_APIErrorEnvelope(t *testing.T) {
 	}
 }
 
+func TestErrorFromResponse_EmptyEnvelopeCode(t *testing.T) {
+	err := errorFromResponse(http.MethodGet, "/version",
+		[]byte(`{"Error":{"Code":"","Message":"bad request","Details":{}}}`),
+		http.StatusBadRequest)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *APIError, got %T", err)
+	}
+	if apiErr.Envelope != nil {
+		t.Fatalf("expected nil envelope for empty Error.Code, got %+v", apiErr.Envelope)
+	}
+	body, ok := apiErr.ResponseBody.(map[string]any)
+	if !ok || body["Error"] == nil {
+		t.Fatalf("unexpected error body: %+v", apiErr.ResponseBody)
+	}
+}
+
 func TestNewClient_RejectsInvalidBaseURLs(t *testing.T) {
 	if _, err := NewClient("", "token123"); err == nil {
 		t.Fatal("expected error for empty base URL")
