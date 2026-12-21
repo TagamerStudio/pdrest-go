@@ -16,8 +16,8 @@ Typed Go client for the PalDefender REST API.
 - **Typed inputs:** grant methods accept concrete types (`GiveItem`,
   `GivePal`, `GivePalEgg`, `GiveProgressionRequest`); keep request models
   typed instead of reintroducing `any`-based input normalization.
-- **64-bit target:** counts are stored as `int`; the coverage gate in
-  `make check` runs on the native architecture.
+- **64-bit target:** counts are stored as `int` and the client targets 64-bit
+  platforms.
 
 ## Engineering Principle
 

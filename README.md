@@ -140,8 +140,7 @@ instead of being followed.
 The client targets 64-bit platforms. PalDefender supports Windows x64 and,
 since v1.9.4, native Linux x86-64; the Windows build also runs under
 Wine/Proton. ARM64 Linux servers are not supported by PalDefender. Counts are
-stored as `int`, and the coverage gate in `make check` runs on the native
-architecture.
+stored as `int` on the 64-bit platforms targeted by the client.
 
 ## Development
 

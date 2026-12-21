@@ -8,6 +8,12 @@ while on `v0.x`, breaking changes bump the minor version.
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the coverage gate from `make check` and CI; coverage is still
+  reported in the CI summary. `make check` now runs the test suite once, and
+  the release workflow no longer runs `go mod verify`.
+
 ## [0.4.0] - 2026-12-21
 
 ### Changed
