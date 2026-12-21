@@ -29,13 +29,16 @@ go get github.com/TagamerStudio/pdrest-go
 ## Server setup
 
 Enable the REST API by setting `"Enabled": true` in
-`Win64/PalDefender/RESTAPI/RESTConfig.json`, then restart the server. The API
-listens on port `17993` by default.
+`Win64/PalDefender/RESTAPI/RESTConfig.json` (Windows, including Wine/Proton)
+or `Pal/Binaries/Linux/PalDefender/RESTAPI/RESTConfig.json` (native Linux),
+then restart the server. The API listens on port `17993` by default.
 
-Token files live in `Win64/PalDefender/RESTAPI/Tokens/` (one per person or
-service). Each token grants permissions such as `REST.*` or a narrower
-permission like `REST.Players.Read`; a valid token without the required
-permission receives `403` with code `MISSING_PERMISSION`. See
+Token files live under `RESTAPI/Tokens/` in the same PalDefender directory
+(`Win64/PalDefender/RESTAPI/Tokens/` on Windows or
+`Pal/Binaries/Linux/PalDefender/RESTAPI/Tokens/` on native Linux), one per
+person or service. Each token grants permissions such as `REST.*` or a
+narrower permission like `REST.Players.Read`; a valid token without the
+required permission receives `403` with code `MISSING_PERMISSION`. See
 [Authentication & Setup](https://ultimeit.github.io/PalDefender/RESTAPI/authentication/)
 and the [Endpoints](https://ultimeit.github.io/PalDefender/RESTAPI/Endpoints/)
 documentation for details.
@@ -148,17 +151,19 @@ stored as `int` on the 64-bit platforms targeted by the client.
 ```bash
 make check
 # or, without Make:
-go test -count=1 -race ./...
+go vet ./...
 go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run --config .golangci.yml --timeout 5m ./...
+go test -count=1 -race -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out
 ```
 
 `contract_test.go` verifies the documented request and response shapes using
-fixtures under `testdata/contract/2026-09-17/`, pinned to the PalDefender wiki
-revision `67883072` (2026-09-17). The REST API documentation has not changed
-since that revision through PalDefender v1.10.1 (`1edfd9c`, 2026-12-16), so the
-fixtures remain current. The fuzz targets in `fuzz_test.go` cover base URL
-normalization and the two custom response decoders; run one with
-`make fuzz FUZZ_TARGET=FuzzNormalizeBaseURL`.
+representative fixtures under `testdata/contract/2026-09-17/`, based on the
+PalDefender wiki revision `67883072` (2026-09-17). The REST API documentation
+has not changed since that revision through PalDefender v1.10.1 (`1edfd9c`,
+2026-12-16), so the fixtures remain current. The fuzz targets in `fuzz_test.go`
+cover base URL normalization and the two custom response decoders; run one
+with `make fuzz FUZZ_TARGET=FuzzNormalizeBaseURL`.
 
 Project principle: use the simplest solution that fully satisfies the
 requirement. Prefer fixing root causes over adding compensating complexity.
