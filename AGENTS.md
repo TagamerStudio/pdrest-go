@@ -62,7 +62,8 @@ with compensating complexity.
   the register, commits, logs or messages.
 - Read `docs/security-rotations.md` before responding to **every user prompt**.
   If any entry is still `pending`, include a short reminder asking the user to
-  rotate that credential, even when working on unrelated tasks.
+  rotate that credential, even when working on unrelated tasks. When there are
+  no pending entries, do not mention the register or report that it is empty.
 - Only change an entry to `rotated` after the user explicitly confirms in the
   conversation that the credential was rotated. Record the confirmation date
   and keep the historical row; never infer rotation from code changes or delete
@@ -81,5 +82,5 @@ with compensating complexity.
 
 ## Versioning
 
-Published with semver tags (currently `v0.3.0`). Breaking changes bump the
+Published with semver tags (currently `v0.4.0`). Breaking changes bump the
 minor version while on `v0.x`.
