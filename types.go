@@ -27,16 +27,16 @@ type ErrorDetail struct {
 // APIError represents HTTP errors returned by the PalDefender REST API.
 type APIError struct {
 	// StatusCode is the HTTP status code of the response.
-	StatusCode int `json:"status_code"`
+	StatusCode int
 	// Method is the HTTP method of the request.
-	Method string `json:"method"`
+	Method string
 	// Path is the path of the request.
-	Path string `json:"path"`
+	Path string
 	// Envelope is the decoded documented error envelope, or nil when the
 	// response body does not follow the envelope shape.
-	Envelope *ErrorEnvelope `json:"envelope,omitempty"`
+	Envelope *ErrorEnvelope
 	// ResponseBody is the decoded body of the error response.
-	ResponseBody any `json:"response_body"`
+	ResponseBody any
 }
 
 func (e *APIError) Error() string {
@@ -61,8 +61,8 @@ type VersionInfo struct {
 	Beta bool `json:"Beta"`
 }
 
-// VersionResponse wraps the version details returned by the API.
-type VersionResponse struct {
+// versionResponse wraps the version details returned by the API.
+type versionResponse struct {
 	// Version is the PalDefender version details.
 	Version VersionInfo `json:"Version"`
 }
@@ -305,36 +305,37 @@ type GuildDetail struct {
 	Laboratory GuildLaboratory `json:"laboratory"`
 }
 
-// GuildResponse wraps the guild details returned by the API.
-type GuildResponse struct {
+// guildResponse wraps the guild details returned by the API.
+type guildResponse struct {
 	// Guild is the guild details.
 	Guild GuildDetail `json:"Guild"`
 }
 
 // PlayerInfo describes a server player.
 type PlayerInfo struct {
-	// Name is the player name.
+	// Name is the current or saved player name.
 	Name string `json:"Name"`
-	// IP is the player IP address.
+	// IP is the player IP address, or an empty string when unavailable.
 	IP string `json:"IP"`
-	// PlayerUID is the player identifier.
+	// PlayerUID is the player UID used by Palworld save data.
 	PlayerUID string `json:"PlayerUID"`
-	// UserId is the user ID on the platform.
+	// UserId is the platform user ID, or an empty string when unavailable.
+	// PalDefender v1.10.1 populates it for offline players too.
 	UserId string `json:"UserId"`
-	// GuildName is the name of the player's guild.
+	// GuildName is the guild name, or an empty string when unavailable.
 	GuildName string `json:"GuildName"`
-	// GuildUUID is the UUID of the player's guild.
+	// GuildUUID is the guild UUID, or a zero GUID when unavailable.
 	GuildUUID string `json:"GuildUUID"`
 	// Status is the saved player account state.
 	Status string `json:"Status"`
-	// WorldLocation is the location in the world.
+	// WorldLocation is the current or last saved world coordinates.
 	WorldLocation Coordinates `json:"WorldLocation"`
-	// MapLocation is the location on the map.
+	// MapLocation is the converted map coordinates.
 	MapLocation Coordinates `json:"MapLocation"`
 }
 
-// PlayerResponse wraps the player details returned by the API.
-type PlayerResponse struct {
+// playerResponse wraps the player details returned by the API.
+type playerResponse struct {
 	// Player is the player details.
 	Player PlayerInfo `json:"Player"`
 }
@@ -1050,8 +1051,6 @@ type KickResponse struct {
 type BroadcastRequest struct {
 	// Message is the broadcast message.
 	Message string `json:"Message"`
-	// Sender is the name of the broadcast sender.
-	Sender string `json:"Sender,omitempty"`
 }
 
 // BroadcastResponse describes the result of a broadcast.
@@ -1088,8 +1087,6 @@ type SendPlayerMessageRequest struct {
 	UserID string `json:"UserID,omitempty"`
 	// UserIDs are the IDs of the destination users.
 	UserIDs []string `json:"UserIDs,omitempty"`
-	// Sender is the name of the message sender.
-	Sender string `json:"Sender,omitempty"`
 }
 
 // SendPlayerMessageResponse describes the result of sending a message.

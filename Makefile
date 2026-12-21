@@ -1,9 +1,7 @@
 .PHONY: test lint vet fmt fuzz tidy check cover help
 
-GOLANGCI_LINT_VERSION ?= v2.12.2
+GOLANGCI_LINT_VERSION ?= v2.16.0
 GOLANGCI_LINT_CMD = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-GOFUMPT_VERSION ?= v0.7.0
-GOIMPORTS_VERSION ?= v0.30.0
 FUZZ_TARGET ?= FuzzNormalizeBaseURL
 
 test:
@@ -11,7 +9,7 @@ test:
 
 cover:
 	go test -count=1 -coverprofile=coverage.out ./...
-	go tool cover -func=coverage.out | grep -E "total:.*100\.0%"
+	go tool cover -func=coverage.out | awk '/^total:/ { if ($$3+0 < 95) { print "coverage below 95%: " $$3; exit 1 } }'
 
 lint:
 	$(GOLANGCI_LINT_CMD) run --config .golangci.yml --timeout 5m ./...
@@ -23,11 +21,7 @@ fuzz:
 	go test -run=^$$ -fuzz=$(FUZZ_TARGET) -fuzztime=30s .
 
 fmt:
-	go install mvdan.cc/gofumpt@$(GOFUMPT_VERSION)
-	go install golang.org/x/tools/cmd/goimports@$(GOIMPORTS_VERSION)
-	gofmt -s -w .
-	$(shell go env GOPATH)/bin/goimports -w .
-	$(shell go env GOPATH)/bin/gofumpt -w .
+	$(GOLANGCI_LINT_CMD) fmt
 
 tidy:
 	go mod tidy

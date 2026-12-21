@@ -220,7 +220,10 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			responseBody:  postResponse(t, postResponses, "/give/items/"+contractPlayer),
 			errorStatuses: errorStatuses,
 			invoke: func(client *Client) error {
-				_, err := client.GiveItems(context.Background(), contractPlayer, "Money", []any{"Wood", 2})
+				_, err := client.GiveItems(context.Background(), contractPlayer,
+					GiveItem{ItemID: "Money", Count: 1},
+					GiveItem{ItemID: "Wood", Count: 2},
+				)
 				return err
 			},
 		},
@@ -232,7 +235,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			responseBody:  postResponse(t, postResponses, "/give/pals/"+contractPlayer),
 			errorStatuses: errorStatuses,
 			invoke: func(client *Client) error {
-				_, err := client.GivePals(context.Background(), contractPlayer, []any{"Foxparks", 12})
+				_, err := client.GivePals(context.Background(), contractPlayer, GivePal{PalID: "Foxparks", Level: 12})
 				return err
 			},
 		},
@@ -256,10 +259,10 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			responseBody:  postResponse(t, postResponses, "/give/paleggs/"+contractPlayer),
 			errorStatuses: errorStatuses,
 			invoke: func(client *Client) error {
-				_, err := client.GivePalEggs(context.Background(), contractPlayer, map[string]any{
-					"EggID": "PalEgg_Fire_01",
-					"PalID": "Foxparks",
-					"Level": 12,
+				_, err := client.GivePalEggs(context.Background(), contractPlayer, GivePalEgg{
+					EggID: "PalEgg_Fire_01",
+					PalID: "Foxparks",
+					Level: 12,
 				})
 				return err
 			},
@@ -272,8 +275,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			responseBody:  postResponse(t, postResponses, "/give/progression/"+contractPlayer),
 			errorStatuses: errorStatuses,
 			invoke: func(client *Client) error {
-				exp := 1000
-				_, err := client.GiveProgression(context.Background(), contractPlayer, nil, &exp, nil, nil, nil)
+				_, err := client.GiveProgression(context.Background(), contractPlayer, GiveProgressionRequest{EXP: 1000})
 				return err
 			},
 		},
@@ -416,7 +418,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			responseBody:  postResponse(t, postResponses, "/Broadcast"),
 			errorStatuses: errorStatuses,
 			invoke: func(client *Client) error {
-				_, err := client.Broadcast(context.Background(), "Restart in 15 minutes.", "")
+				_, err := client.Broadcast(context.Background(), "Restart in 15 minutes.")
 				return err
 			},
 		},
