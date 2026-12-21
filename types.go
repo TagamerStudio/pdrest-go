@@ -704,7 +704,7 @@ type SummonPalResponse struct {
 // SummonNPCRequest is the body of an NPC summon request. Coordinates are
 // always sent; zero is a valid coordinate value.
 type SummonNPCRequest struct {
-	// NPCID is the NPC ID or NPC character ID.
+	// NPCID is the required NPC ID or NPC character ID; it must not be blank.
 	NPCID string  `json:"NPCID"`
 	X     float64 `json:"X"`
 	Y     float64 `json:"Y"`

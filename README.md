@@ -122,7 +122,8 @@ technology token is only valid when passed alone.
 
 `SummonPal` and `SummonNPC` spawn entities at fixed map coordinates. For
 `SummonPal` exactly one of `PalID` or `PalTemplate` must be provided;
-coordinates are always sent, and zero is a valid coordinate value. The
+`SummonNPC` requires `NPCID`. Coordinates are always sent, and zero is a valid
+coordinate value. The
 spawned entity details are returned in `Summoned`. On the response, the
 damage meter field follows the official documentation spelling
 (`DamageMeter`), while the request field is `DisableDamageMeter`.

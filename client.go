@@ -528,8 +528,9 @@ func (c *Client) SummonPal(ctx context.Context, request *SummonPalRequest) (*Sum
 	return &result, nil
 }
 
-// SummonNPC spawns an NPC at the given map coordinates. Coordinates are
-// always sent, and zero is a valid coordinate value.
+// SummonNPC spawns the NPC identified by NPCID at the given map coordinates.
+// NPCID is required and must not be blank. Coordinates are always sent, and
+// zero is a valid coordinate value.
 func (c *Client) SummonNPC(ctx context.Context, request *SummonNPCRequest) (*SummonNPCResponse, error) {
 	if request == nil {
 		return nil, errors.New("request is required")
