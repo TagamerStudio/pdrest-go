@@ -82,5 +82,5 @@ with compensating complexity.
 
 ## Versioning
 
-Published with semver tags (currently `v0.4.1`). Breaking changes bump the
+Published with semver tags (currently `v0.4.2`). Breaking changes bump the
 minor version while on `v0.x`.
