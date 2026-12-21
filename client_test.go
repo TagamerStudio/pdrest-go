@@ -324,7 +324,7 @@ func TestAPIError_Error(t *testing.T) {
 	err := &APIError{
 		StatusCode:   401,
 		Method:       "GET",
-		Path:         "/v1/pdapi/version",
+		Path:         "/version",
 		ResponseBody: "Unauthorized.",
 	}
 

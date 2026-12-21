@@ -55,7 +55,8 @@ type Client struct {
 	ownClient   bool
 }
 
-// WithTimeout sets the HTTP timeout of the client.
+// WithTimeout sets the HTTP timeout of the client. The duration must be
+// positive.
 func WithTimeout(timeout time.Duration) Option {
 	return func(c *Client) {
 		c.timeout = timeout
@@ -783,7 +784,7 @@ func normalizeBaseURL(raw string) (string, error) {
 	if u.RawQuery != "" || u.ForceQuery {
 		return "", errors.New("base URL must not contain a query string")
 	}
-	if u.Fragment != "" {
+	if strings.Contains(raw, "#") {
 		return "", errors.New("base URL must not contain a fragment")
 	}
 
@@ -833,7 +834,7 @@ func validHostname(host string) bool {
 	if !validHostnameLabels(host) {
 		return false
 	}
-	return host[0] != '-' && host[len(host)-1] != '-'
+	return host[len(host)-1] != '-'
 }
 
 // validHostnameLabels checks DNS label structure: non-empty labels of at most

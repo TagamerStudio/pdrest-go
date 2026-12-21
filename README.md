@@ -72,7 +72,7 @@ The port is optional: `http` defaults to `17993` (PalDefender's default) and
 
 | Option              | Description                                                        |
 |---------------------|--------------------------------------------------------------------|
-| `WithTimeout(d)`    | HTTP client timeout (default: 30s)                                 |
+| `WithTimeout(d)`    | HTTP client timeout (default: 30s; must be positive)                |
 | `WithOrigin(o)`     | HTTP `Origin` header sent with requests                             |
 | `WithHTTPClient(c)` | Inject a custom `http.Client` (`Timeout` is preserved unless `WithTimeout` is set; `Close` becomes a no-op) |
 
@@ -122,8 +122,8 @@ technology token is only valid when passed alone.
 
 `SummonPal` and `SummonNPC` spawn entities at fixed map coordinates. For
 `SummonPal` exactly one of `PalID` or `PalTemplate` must be provided;
-`SummonNPC` requires `NPCID`. Coordinates are always sent, and zero is a valid
-coordinate value. The
+`SummonNPC` requires a non-blank `NPCID`. Coordinates are always sent, and zero
+is a valid coordinate value. The
 spawned entity details are returned in `Summoned`. On the response, the
 damage meter field follows the official documentation spelling
 (`DamageMeter`), while the request field is `DisableDamageMeter`.
@@ -131,16 +131,16 @@ damage meter field follows the official documentation spelling
 ## Errors
 
 HTTP errors are returned as `*APIError` with `StatusCode`, `Method`, `Path`
-(including any query string) and `ResponseBody`. When a JSON error envelope with a non-empty `Error.Code`
-(`{"Error": {"Code", "Message", "Details"}}`) is received, it is additionally
-exposed through the typed `Envelope *ErrorEnvelope` field; other bodies leave
-it nil and remain available via `ResponseBody`. Error bodies are capped at
-64 KiB, so bodies larger than 64 KiB are truncated and `Envelope` can be nil
-even when the body follows the envelope shape. Successful response bodies are
-capped at 10 MiB; larger responses fail with an error and the limit is not
-configurable. The internally created HTTP client does not follow redirects,
-so 3xx responses surface as `*APIError`; a client injected via
-`WithHTTPClient` keeps its own redirect policy.
+(including any query string) and `ResponseBody`. When a JSON error envelope
+with a non-empty `Error.Code` (`{"Error": {"Code": "...", "Message": "...",
+"Details": {}}}`) is received, it is additionally exposed through the typed
+`Envelope *ErrorEnvelope` field; other bodies leave it nil and remain
+available via `ResponseBody`. Error bodies are capped at 64 KiB, so bodies
+larger than 64 KiB are truncated and `Envelope` can be nil even when the body
+follows the envelope shape. Successful response bodies are capped at 10 MiB;
+larger responses fail with an error and the limit is not configurable. The
+internally created HTTP client does not follow redirects, so 3xx responses
+surface as `*APIError`.
 
 ## Platform support
 
