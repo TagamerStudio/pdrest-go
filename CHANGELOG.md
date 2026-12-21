@@ -12,12 +12,17 @@ while on `v0.x`, breaking changes bump the minor version.
 
 - Clarified that redirects are not followed only by the internally created
   HTTP client, and that `APIError.Envelope` requires a non-empty `Error.Code`.
+- Clarified `Ban`, technology, and Pal template behavior, documented
+  `APIError.Error`, and noted that an omitted base URL scheme defaults to
+  `http`.
 
 ### Fixed
 
 - `NewClient` base URL validation errors no longer echo the raw base URL or
   userinfo/query secrets; malformed URLs report only the underlying parse
   error.
+- Contract test handlers now report request body mismatches with `t.Errorf`
+  instead of calling `t.Fatalf` from server goroutines.
 
 ## [0.4.1] - 2026-12-21
 

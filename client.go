@@ -84,10 +84,11 @@ func WithHTTPClient(httpClient *http.Client) Option {
 
 // NewClient creates a PalDefender client with a normalized base URL and bearer token.
 //
-// The base URL must use http or https and must not include a path (other than
-// "/"), query string, fragment, or userinfo. Its host must be an IP address or
-// a valid DNS hostname with RFC 1123 style labels (ASCII letters, digits, '-');
-// internal hostnames with other characters, such as underscores, are rejected.
+// The base URL must use http or https; when the scheme is omitted, http is
+// assumed. It must not include a path (other than "/"), query string, fragment,
+// or userinfo. Its host must be an IP address or a valid DNS hostname with
+// RFC 1123 style labels (ASCII letters, digits, '-'); internal hostnames with
+// other characters, such as underscores, are rejected.
 // The internal HTTP client never follows redirects and ignores environment
 // proxies; inject a client via WithHTTPClient to customize that behavior.
 func NewClient(baseURL, bearerToken string, opts ...Option) (*Client, error) {
