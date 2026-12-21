@@ -859,6 +859,32 @@ func TestClient_RedirectStatusIsError(t *testing.T) {
 	}
 }
 
+func TestClient_InjectedClientFollowsRedirects(t *testing.T) {
+	handler := http.NewServeMux()
+	handler.HandleFunc("/v1/pdapi/version", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/redirected", http.StatusFound)
+	})
+	handler.HandleFunc("/redirected", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(t, w, versionResponse{Version: VersionInfo{Major: 1}})
+	})
+
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+
+	client, err := NewClient(srv.URL, "token123", WithHTTPClient(&http.Client{}))
+	if err != nil {
+		t.Fatalf("failed to create client: %v", err)
+	}
+
+	version, err := client.GetVersion(testCtx)
+	if err != nil {
+		t.Fatalf("expected injected client to follow redirect: %v", err)
+	}
+	if version.Major != 1 {
+		t.Fatalf("unexpected version: %+v", version)
+	}
+}
+
 func TestClient_APIErrorEnvelope(t *testing.T) {
 	handler := http.NewServeMux()
 	handler.HandleFunc("/v1/pdapi/version", func(w http.ResponseWriter, r *http.Request) {
