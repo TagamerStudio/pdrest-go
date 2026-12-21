@@ -60,9 +60,6 @@ func WithTimeout(timeout time.Duration) Option {
 	return func(c *Client) {
 		c.timeout = timeout
 		c.timeoutSet = true
-		if c.httpClient != nil {
-			c.httpClient.Timeout = timeout
-		}
 	}
 }
 

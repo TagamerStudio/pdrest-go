@@ -87,6 +87,37 @@ func TestNewClient_TimeoutAppliedRegardlessOfOptionOrder(t *testing.T) {
 	}
 }
 
+func TestNewClient_InvalidOptionsDoNotMutateInjectedClient(t *testing.T) {
+	tests := []struct {
+		name  string
+		build func(*http.Client) []Option
+	}{
+		{
+			name: "invalid timeout",
+			build: func(injected *http.Client) []Option {
+				return []Option{WithHTTPClient(injected), WithTimeout(0)}
+			},
+		},
+		{
+			name: "invalid origin after valid timeout",
+			build: func(injected *http.Client) []Option {
+				return []Option{WithHTTPClient(injected), WithTimeout(5 * time.Second), WithOrigin("bad\rhost")}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			injected := &http.Client{Timeout: 7 * time.Second}
+			if _, err := NewClient("127.0.0.1", "token123", tt.build(injected)...); err == nil {
+				t.Fatal("expected error")
+			}
+			if injected.Timeout != 7*time.Second {
+				t.Fatalf("injected client timeout was modified: %v", injected.Timeout)
+			}
+		})
+	}
+}
+
 func TestNewClient_KeepsInjectedClientTimeout(t *testing.T) {
 	injected := &http.Client{Timeout: 7 * time.Second}
 	client, err := NewClient("127.0.0.1", "token123", WithHTTPClient(injected))
