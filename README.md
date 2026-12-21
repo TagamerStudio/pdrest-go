@@ -122,7 +122,8 @@ technology token is only valid when passed alone.
 
 `SummonPal` and `SummonNPC` spawn entities at fixed map coordinates. For
 `SummonPal` exactly one of `PalID` or `PalTemplate` must be provided;
-coordinates are always sent, and zero is a valid coordinate value. The
+`SummonNPC` requires `NPCID`. Coordinates are always sent, and zero is a valid
+coordinate value. The
 spawned entity details are returned in `Summoned`. On the response, the
 damage meter field follows the official documentation spelling
 (`DamageMeter`), while the request field is `DisableDamageMeter`.
@@ -130,7 +131,7 @@ damage meter field follows the official documentation spelling
 ## Errors
 
 HTTP errors are returned as `*APIError` with `StatusCode`, `Method`, `Path`
-and `ResponseBody`. When a JSON error envelope with a non-empty `Error.Code`
+(including any query string) and `ResponseBody`. When a JSON error envelope with a non-empty `Error.Code`
 (`{"Error": {"Code", "Message", "Details"}}`) is received, it is additionally
 exposed through the typed `Envelope *ErrorEnvelope` field; other bodies leave
 it nil and remain available via `ResponseBody`. Error bodies are capped at
