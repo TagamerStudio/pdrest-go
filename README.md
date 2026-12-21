@@ -71,13 +71,14 @@ hostnames.
 |---------------------|--------------------------------------------------------------------|
 | `WithTimeout(d)`    | HTTP client timeout (default: 30s)                                 |
 | `WithOrigin(o)`     | HTTP `Origin` header sent with requests                             |
-| `WithHTTPClient(c)` | Inject a custom `http.Client` (`Timeout` is preserved unless `WithTimeout` is set; `Close` becomes a no-op) |
+| `WithHTTPClient(c)` | Inject a custom `http.Client` (`Timeout` is preserved unless `WithTimeout` is set, which applies it to a shallow copy; `Close` becomes a no-op) |
 
 The internally created HTTP client never follows redirects (3xx responses
 surface as `*APIError`) and ignores environment proxies (`HTTP_PROXY` /
 `HTTPS_PROXY`); a client injected via `WithHTTPClient` keeps its own redirect
 and proxy policy. A zero `Timeout` on an injected client disables the default
-request timeout unless `WithTimeout` is also set.
+request timeout unless `WithTimeout` is also set. `WithTimeout` applies the
+timeout to a shallow copy, leaving the injected client unchanged.
 
 ## Response models
 

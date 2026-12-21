@@ -73,17 +73,40 @@ func TestNewClient_RejectsWhitespaceOnlyBearerToken(t *testing.T) {
 }
 
 func TestNewClient_TimeoutAppliedRegardlessOfOptionOrder(t *testing.T) {
-	for _, opts := range [][]Option{
-		{WithTimeout(5 * time.Second), WithHTTPClient(&http.Client{})},
-		{WithHTTPClient(&http.Client{}), WithTimeout(5 * time.Second)},
-	} {
-		client, err := NewClient("127.0.0.1", "token123", opts...)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if client.httpClient.Timeout != 5*time.Second {
-			t.Fatalf("expected timeout %v, got %v", 5*time.Second, client.httpClient.Timeout)
-		}
+	tests := []struct {
+		name  string
+		build func(*http.Client) []Option
+	}{
+		{
+			name: "timeout first",
+			build: func(injected *http.Client) []Option {
+				return []Option{WithTimeout(5 * time.Second), WithHTTPClient(injected)}
+			},
+		},
+		{
+			name: "http client first",
+			build: func(injected *http.Client) []Option {
+				return []Option{WithHTTPClient(injected), WithTimeout(5 * time.Second)}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			injected := &http.Client{}
+			client, err := NewClient("127.0.0.1", "token123", tt.build(injected)...)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if client.httpClient.Timeout != 5*time.Second {
+				t.Fatalf("expected timeout %v, got %v", 5*time.Second, client.httpClient.Timeout)
+			}
+			if client.httpClient == injected {
+				t.Fatal("expected a shallow copy of the injected http client")
+			}
+			if injected.Timeout != 0 {
+				t.Fatalf("injected client timeout was modified: %v", injected.Timeout)
+			}
+		})
 	}
 }
 
@@ -130,13 +153,18 @@ func TestNewClient_KeepsInjectedClientTimeout(t *testing.T) {
 }
 
 func TestNewClient_ExplicitDefaultTimeoutAppliedToInjectedClient(t *testing.T) {
-	injected := &http.Client{}
+	transport := &http.Transport{}
+	injected := &http.Client{Transport: transport}
 	client, err := NewClient("127.0.0.1", "token123", WithHTTPClient(injected), WithTimeout(30*time.Second))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if client.httpClient != injected || client.httpClient.Timeout != 30*time.Second {
+	if client.httpClient == injected || client.httpClient.Timeout != 30*time.Second ||
+		client.httpClient.Transport != transport {
 		t.Fatalf("unexpected http client: %+v", client.httpClient)
+	}
+	if injected.Timeout != 0 || injected.Transport != transport {
+		t.Fatalf("injected http client was modified: %+v", injected)
 	}
 }
 
