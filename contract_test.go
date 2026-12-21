@@ -33,6 +33,7 @@ type contractEndpoint struct {
 	requestBody  string
 	responseBody string
 	invoke       func(*Client) (any, error)
+	verify       func(*testing.T, any)
 }
 
 func TestDocumentedRESTContract_Success(t *testing.T) {
@@ -49,11 +50,10 @@ func TestDocumentedRESTContract_Success(t *testing.T) {
 			if err != nil {
 				t.Fatalf("endpoint failed: %v", err)
 			}
-			verify := contractVerifiers[endpoint.name]
-			if verify == nil {
+			if endpoint.verify == nil {
 				t.Fatalf("missing contract verifier for %s", endpoint.name)
 			}
-			verify(t, result)
+			endpoint.verify(t, result)
 		})
 	}
 }
@@ -151,6 +151,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 	return []contractEndpoint{
 		{
 			name:         "version",
+			verify:       verifyVersion,
 			method:       http.MethodGet,
 			path:         "/version",
 			responseBody: readContractFixture(t, "version.json"),
@@ -160,6 +161,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "guilds",
+			verify:       verifyGuilds,
 			method:       http.MethodGet,
 			path:         "/guilds",
 			responseBody: readContractFixture(t, "guilds.json"),
@@ -169,6 +171,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "guild",
+			verify:       verifyGuild,
 			method:       http.MethodGet,
 			path:         "/guild/" + contractGuildID,
 			responseBody: readContractFixture(t, "guild.json"),
@@ -178,6 +181,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "players",
+			verify:       verifyPlayers,
 			method:       http.MethodGet,
 			path:         "/players",
 			responseBody: readContractFixture(t, "players.json"),
@@ -187,6 +191,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "player",
+			verify:       verifyPlayer,
 			method:       http.MethodGet,
 			path:         "/player/" + contractPlayer,
 			responseBody: readContractFixture(t, "player.json"),
@@ -196,6 +201,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "pals",
+			verify:       verifyPals,
 			method:       http.MethodGet,
 			path:         "/pals/" + contractPlayer,
 			responseBody: readContractFixture(t, "pals.json"),
@@ -205,6 +211,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "items",
+			verify:       verifyItems,
 			method:       http.MethodGet,
 			path:         "/items/" + contractPlayer,
 			responseBody: readContractFixture(t, "items.json"),
@@ -214,6 +221,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "techs",
+			verify:       verifyTechs,
 			method:       http.MethodGet,
 			path:         "/techs/" + contractPlayer,
 			responseBody: readContractFixture(t, "techs.json"),
@@ -223,6 +231,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "progression",
+			verify:       verifyProgression,
 			method:       http.MethodGet,
 			path:         "/progression/" + contractPlayer,
 			responseBody: readContractFixture(t, "progression.json"),
@@ -232,6 +241,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "banlist",
+			verify:       verifyBanlist,
 			method:       http.MethodGet,
 			path:         "/banlist",
 			responseBody: readContractFixture(t, "banlist.json"),
@@ -241,6 +251,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "banlist-filtered",
+			verify:       verifyBanlist,
 			method:       http.MethodGet,
 			path:         "/banlist",
 			query:        "active=true&userId=" + contractPlayer,
@@ -254,6 +265,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "give-items",
+			verify:       verifyGiveItems,
 			method:       http.MethodPost,
 			path:         "/give/items/" + contractPlayer,
 			requestBody:  `{"Items":[{"ItemID":"Money","Count":1},{"ItemID":"Wood","Count":2}]}`,
@@ -267,6 +279,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "give-pals",
+			verify:       verifyGivePals,
 			method:       http.MethodPost,
 			path:         "/give/pals/" + contractPlayer,
 			requestBody:  `{"Pals":[{"PalID":"Foxparks","Level":12}]}`,
@@ -277,6 +290,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "give-paltemplate",
+			verify:       verifyGivePalTemplates,
 			method:       http.MethodPost,
 			path:         "/give/paltemplate/" + contractPlayer,
 			requestBody:  `{"PalTemplates":["ArenaBoss.json"]}`,
@@ -287,6 +301,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "give-paleggs",
+			verify:       verifyGivePalEggs,
 			method:       http.MethodPost,
 			path:         "/give/paleggs/" + contractPlayer,
 			requestBody:  `{"PalEggs":[{"EggID":"PalEgg_Fire_01","PalID":"Foxparks","Level":12}]}`,
@@ -301,6 +316,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "give-progression",
+			verify:       verifyGiveProgression,
 			method:       http.MethodPost,
 			path:         "/give/progression/" + contractPlayer,
 			requestBody:  `{"EXP":1000}`,
@@ -311,6 +327,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "learntech",
+			verify:       verifyLearnTech,
 			method:       http.MethodPost,
 			path:         "/learntech/" + contractPlayer,
 			requestBody:  `{"Technology":"Technology_1"}`,
@@ -321,6 +338,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "forgettech",
+			verify:       verifyForgetTech,
 			method:       http.MethodPost,
 			path:         "/forgettech/" + contractPlayer,
 			requestBody:  `{"Technology":"All"}`,
@@ -331,6 +349,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "deletebase",
+			verify:       verifyDeleteBase,
 			method:       http.MethodPost,
 			path:         "/deletebase/" + contractBaseID,
 			requestBody:  `{}`,
@@ -341,6 +360,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "summon-pal",
+			verify:       verifySummonPal,
 			method:       http.MethodPost,
 			path:         "/summon/pal",
 			requestBody:  `{"PalID":"Foxparks","X":230,"Y":-486,"Z":4097,"Level":12,"Uncapturable":true,"DisableAI":true,"DisableDamageMeter":true,"DisableStatuses":["Burn"]}`,
@@ -361,6 +381,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "summon-npc",
+			verify:       verifySummonNPC,
 			method:       http.MethodPost,
 			path:         "/summon/npc",
 			requestBody:  `{"NPCID":"PIDF_Soldier_AssaultRifle","X":230,"Y":-486,"Z":4097,"Level":30,"Uncapturable":true,"DisableAI":true}`,
@@ -379,6 +400,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "ban",
+			verify:       verifyBan,
 			method:       http.MethodPost,
 			path:         "/ban/" + contractPlayer,
 			requestBody:  `{"Reason":"Rule violation"}`,
@@ -389,6 +411,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "ban-with-ip",
+			verify:       verifyBan,
 			method:       http.MethodPost,
 			path:         "/ban/" + contractPlayer,
 			requestBody:  `{"Reason":"Rule violation","IP":true}`,
@@ -399,6 +422,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "unban",
+			verify:       verifyUnban,
 			method:       http.MethodPost,
 			path:         "/unban/" + contractPlayer,
 			requestBody:  `{"Reason":"Appeal accepted"}`,
@@ -409,6 +433,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "banip",
+			verify:       verifyBanIP,
 			method:       http.MethodPost,
 			path:         "/banip/" + contractIP,
 			requestBody:  `{"Reason":"Rule violation","UserId":"user123"}`,
@@ -422,6 +447,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "banip-empty",
+			verify:       verifyBanIP,
 			method:       http.MethodPost,
 			path:         "/banip/" + contractIP,
 			requestBody:  `{}`,
@@ -432,6 +458,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "unbanip",
+			verify:       verifyUnbanIP,
 			method:       http.MethodPost,
 			path:         "/unbanip/" + contractIP,
 			requestBody:  `{"Reason":"Appeal accepted"}`,
@@ -442,6 +469,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "unbanip-empty",
+			verify:       verifyUnbanIP,
 			method:       http.MethodPost,
 			path:         "/unbanip/" + contractIP,
 			requestBody:  `{}`,
@@ -452,6 +480,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "kick",
+			verify:       verifyKick,
 			method:       http.MethodPost,
 			path:         "/kick/" + contractPlayer,
 			requestBody:  `{"Reason":"Please reconnect"}`,
@@ -462,6 +491,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "broadcast",
+			verify:       verifyBroadcast,
 			method:       http.MethodPost,
 			path:         "/Broadcast",
 			requestBody:  `{"Message":"Restart in 15 minutes."}`,
@@ -472,6 +502,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "alert",
+			verify:       verifyAlert,
 			method:       http.MethodPost,
 			path:         "/Alert",
 			requestBody:  `{"Message":"Restart now."}`,
@@ -482,6 +513,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "reloadconfig",
+			verify:       verifyReloadConfig,
 			method:       http.MethodPost,
 			path:         "/ReloadConfig",
 			requestBody:  `{}`,
@@ -492,6 +524,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "send-player-message",
+			verify:       verifySendPlayerMessage,
 			method:       http.MethodPost,
 			path:         "/SendPlayerMessage",
 			requestBody:  `{"SendType":"PlayerChat","Message":"Hello","UserID":"steam_76561198012345678"}`,
@@ -506,6 +539,7 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 		},
 		{
 			name:         "send-player-message-bulk",
+			verify:       verifySendPlayerMessage,
 			method:       http.MethodPost,
 			path:         "/SendPlayerMessage",
 			requestBody:  `{"SendType":"PlayerChat","Message":"Hello","UserIDs":["steam_76561198012345678"]}`,
@@ -519,43 +553,6 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 	}
-}
-
-var contractVerifiers = map[string]func(*testing.T, any){
-	"version":                  verifyVersion,
-	"guilds":                   verifyGuilds,
-	"guild":                    verifyGuild,
-	"players":                  verifyPlayers,
-	"player":                   verifyPlayer,
-	"pals":                     verifyPals,
-	"items":                    verifyItems,
-	"techs":                    verifyTechs,
-	"progression":              verifyProgression,
-	"banlist":                  verifyBanlist,
-	"banlist-filtered":         verifyBanlist,
-	"give-items":               verifyGiveItems,
-	"give-pals":                verifyGivePals,
-	"give-paltemplate":         verifyGivePalTemplates,
-	"give-paleggs":             verifyGivePalEggs,
-	"give-progression":         verifyGiveProgression,
-	"learntech":                verifyLearnTech,
-	"forgettech":               verifyForgetTech,
-	"deletebase":               verifyDeleteBase,
-	"summon-pal":               verifySummonPal,
-	"summon-npc":               verifySummonNPC,
-	"ban":                      verifyBan,
-	"ban-with-ip":              verifyBan,
-	"unban":                    verifyUnban,
-	"banip":                    verifyBanIP,
-	"banip-empty":              verifyBanIP,
-	"unbanip":                  verifyUnbanIP,
-	"unbanip-empty":            verifyUnbanIP,
-	"kick":                     verifyKick,
-	"broadcast":                verifyBroadcast,
-	"alert":                    verifyAlert,
-	"reloadconfig":             verifyReloadConfig,
-	"send-player-message":      verifySendPlayerMessage,
-	"send-player-message-bulk": verifySendPlayerMessage,
 }
 
 func resultAs[T any](t *testing.T, result any) *T {
