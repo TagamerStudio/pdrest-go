@@ -11,8 +11,9 @@ Typed Go client for the
 bans, kicks, broadcasts, alerts, item/pal grants and Pal/NPC summons.
 
 PalDefender is a server-side validation plugin for Palworld dedicated
-servers (currently Windows-based) that detects and blocks cheats,
-exploits, and crashes.
+servers on Windows and, since v1.9.4, Linux x86-64 (the Windows server build
+remains usable through Wine/Proton). It detects and blocks cheats, exploits,
+and crashes.
 
 The deprecated `POST /v1/pdapi/give` endpoint is intentionally not supported;
 use the split reward endpoints (`GiveItems`, `GivePals`, `GivePalTemplates`,
@@ -73,6 +74,9 @@ Two payloads need special attention:
 - `GuildStorage.Slots` keeps dynamic numeric slot keys as a
   `map[string]GuildSlot`.
 
+`GetPlayers` returns both online and offline players; since PalDefender
+v1.10.1, `PlayerInfo.UserId` is populated for offline players as well.
+
 Guild camp pals expose `GuildCampPal.PhysicalHealth`, whose JSON key follows
 the official documentation spelling `phisical_health`.
 
@@ -117,9 +121,11 @@ instead of being followed.
 
 ## Platform support
 
-The client targets 64-bit platforms, matching the Windows-based dedicated
-servers that PalDefender supports. Counts are stored as `int`. The coverage
-gate in `make check` runs on the native architecture.
+The client targets 64-bit platforms. PalDefender supports Windows x64 and,
+since v1.9.4, native Linux x86-64; the Windows build also runs under
+Wine/Proton. ARM64 Linux servers are not supported by PalDefender. Counts are
+stored as `int`, and the coverage gate in `make check` runs on the native
+architecture.
 
 ## Development
 
@@ -132,9 +138,14 @@ go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run --conf
 
 `contract_test.go` verifies the documented request and response shapes using
 fixtures under `testdata/contract/2026-09-17/`, pinned to the PalDefender wiki
-revision `67883072` (2026-09-17). The fuzz targets in `fuzz_test.go` cover base
-URL normalization and the two custom response decoders; run one with
+revision `67883072` (2026-09-17). The REST API documentation has not changed
+since that revision through PalDefender v1.10.1 (`1edfd9c`, 2026-12-16), so the
+fixtures remain current. The fuzz targets in `fuzz_test.go` cover base URL
+normalization and the two custom response decoders; run one with
 `make fuzz FUZZ_TARGET=FuzzNormalizeBaseURL`.
+
+Project principle: use the simplest solution that fully satisfies the
+requirement. Prefer fixing root causes over adding compensating complexity.
 
 ## License
 

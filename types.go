@@ -313,23 +313,24 @@ type guildResponse struct {
 
 // PlayerInfo describes a server player.
 type PlayerInfo struct {
-	// Name is the player name.
+	// Name is the current or saved player name.
 	Name string `json:"Name"`
-	// IP is the player IP address.
+	// IP is the player IP address, or an empty string when unavailable.
 	IP string `json:"IP"`
-	// PlayerUID is the player identifier.
+	// PlayerUID is the player UID used by Palworld save data.
 	PlayerUID string `json:"PlayerUID"`
-	// UserId is the user ID on the platform.
+	// UserId is the platform user ID, or an empty string when unavailable.
+	// PalDefender v1.10.1 populates it for offline players too.
 	UserId string `json:"UserId"`
-	// GuildName is the name of the player's guild.
+	// GuildName is the guild name, or an empty string when unavailable.
 	GuildName string `json:"GuildName"`
-	// GuildUUID is the UUID of the player's guild.
+	// GuildUUID is the guild UUID, or a zero GUID when unavailable.
 	GuildUUID string `json:"GuildUUID"`
 	// Status is the saved player account state.
 	Status string `json:"Status"`
-	// WorldLocation is the location in the world.
+	// WorldLocation is the current or last saved world coordinates.
 	WorldLocation Coordinates `json:"WorldLocation"`
-	// MapLocation is the location on the map.
+	// MapLocation is the converted map coordinates.
 	MapLocation Coordinates `json:"MapLocation"`
 }
 
