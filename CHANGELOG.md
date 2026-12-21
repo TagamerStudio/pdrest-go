@@ -11,12 +11,13 @@ while on `v0.x`, breaking changes bump the minor version.
 ### Changed
 
 - Clarified that only the internally created HTTP client does not follow
-  redirects, and that `APIError.Envelope` requires a non-empty `Error.Code`.
+  redirects, that `WithTimeout` requires a positive duration, and that
+  `APIError.Envelope` requires a non-empty `Error.Code`.
 - Clarified `Ban`, technology, and Pal template behavior, documented
   `APIError.Error`, and noted that an omitted base URL scheme defaults to
   `http`.
 - Clarified that `APIError.Path` includes the query string and that `SummonNPC`
-  requires `NPCID`.
+  requires a non-blank `NPCID`.
 
 ### Fixed
 
@@ -25,6 +26,7 @@ while on `v0.x`, breaking changes bump the minor version.
   error.
 - Contract test handlers now report request body mismatches with `t.Errorf`
   instead of calling `t.Fatalf` from server goroutines.
+- Base URL validation now rejects empty fragments (for example `http://host#`).
 
 ## [0.4.1] - 2026-12-21
 

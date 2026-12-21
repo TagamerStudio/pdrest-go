@@ -55,7 +55,8 @@ type Client struct {
 	ownClient   bool
 }
 
-// WithTimeout sets the HTTP timeout of the client.
+// WithTimeout sets the HTTP timeout of the client. The duration must be
+// positive.
 func WithTimeout(timeout time.Duration) Option {
 	return func(c *Client) {
 		c.timeout = timeout
