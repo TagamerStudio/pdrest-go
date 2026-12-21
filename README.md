@@ -89,8 +89,8 @@ Response models are fully typed against the official REST API documentation.
 Two payloads need special attention:
 
 - `ForgetTechResponse.Forgotten` is a `ForgottenTechs` union: the API returns
-  either an array of technology IDs or the string `"All"` (exposed via the
-  `All` flag).
+  a single technology ID, an array of technology IDs, or the string `"All"`
+  (exposed via the `All` flag).
 - `GuildStorage.Slots` keeps dynamic numeric slot keys as a
   `map[string]GuildSlot`.
 
@@ -116,7 +116,8 @@ _, err = client.GiveProgression(ctx, playerID, pdrest.GiveProgressionRequest{EXP
 ```
 
 `GivePalEgg` requires exactly one of `PalID` or `PalTemplate`.
-`GivePalTemplates`, `LearnTech` and `ForgetTech` accept strings; the `"All"`
+`GivePalTemplates` accepts one or more template names from `Pals/Templates/`.
+`LearnTech` and `ForgetTech` accept one or more technology IDs; the `"All"`
 technology token is only valid when passed alone.
 
 `SummonPal` and `SummonNPC` spawn entities at fixed map coordinates. For
