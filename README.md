@@ -158,12 +158,12 @@ go tool cover -func=coverage.out
 ```
 
 `contract_test.go` verifies the documented request and response shapes using
-fixtures under `testdata/contract/2026-09-17/`, pinned to the PalDefender wiki
-revision `67883072` (2026-09-17). The REST API documentation has not changed
-since that revision through PalDefender v1.10.1 (`1edfd9c`, 2026-12-16), so the
-fixtures remain current. The fuzz targets in `fuzz_test.go` cover base URL
-normalization and the two custom response decoders; run one with
-`make fuzz FUZZ_TARGET=FuzzNormalizeBaseURL`.
+representative fixtures under `testdata/contract/2026-09-17/`, based on the
+PalDefender wiki revision `67883072` (2026-09-17). The REST API documentation
+has not changed since that revision through PalDefender v1.10.1 (`1edfd9c`,
+2026-12-16), so the fixtures remain current. The fuzz targets in `fuzz_test.go`
+cover base URL normalization and the two custom response decoders; run one
+with `make fuzz FUZZ_TARGET=FuzzNormalizeBaseURL`.
 
 Project principle: use the simplest solution that fully satisfies the
 requirement. Prefer fixing root causes over adding compensating complexity.
