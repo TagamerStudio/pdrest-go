@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -151,6 +152,112 @@ func TestNewClient_FallsBackWhenDefaultTransportIsNotHTTPTransport(t *testing.T)
 	}
 	if _, ok := client.httpClient.Transport.(*http.Transport); !ok {
 		t.Fatalf("expected *http.Transport fallback, got %T", client.httpClient.Transport)
+	}
+}
+
+func TestNewClient_InternalTransportIgnoresProxy(t *testing.T) {
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+	client, err := NewClient("127.0.0.1", "token123")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	transport, ok := client.httpClient.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("expected *http.Transport, got %T", client.httpClient.Transport)
+	}
+	if transport.Proxy != nil {
+		t.Fatal("expected internal transport to ignore environment proxies")
+	}
+}
+
+func TestNewClient_PreservesInjectedTransportProxyPolicy(t *testing.T) {
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment}
+	injected := &http.Client{Transport: transport}
+	client, err := NewClient("127.0.0.1", "token123", WithHTTPClient(injected))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if client.httpClient != injected || client.httpClient.Transport != transport {
+		t.Fatalf("expected injected client to be preserved: %+v", client.httpClient)
+	}
+	if transport.Proxy == nil {
+		t.Fatal("expected injected transport proxy policy to be preserved")
+	}
+}
+
+func TestClient_ContextCanceledBeforeRequest(t *testing.T) {
+	client := newTestClient(t, "http://127.0.0.1:1")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := client.GetVersion(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}
+
+func TestClient_ContextCanceledInFlight(t *testing.T) {
+	started := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	client := newTestClient(t, srv.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	errCh := make(chan error, 1)
+	go func() {
+		_, err := client.GetVersion(ctx)
+		errCh <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("request did not reach server")
+	}
+	cancel()
+	select {
+	case err := <-errCh:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("request did not return after cancellation")
+	}
+}
+
+func TestClient_ContextDeadlineExceeded(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	client := newTestClient(t, srv.URL)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := client.GetVersion(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+	}
+}
+
+func TestClient_WithTimeoutExpires(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	client, err := NewClient(srv.URL, "token123", WithTimeout(50*time.Millisecond))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	_, err = client.GetVersion(context.Background())
+	if err == nil {
+		t.Fatal("expected timeout error")
+	}
+	var netErr net.Error
+	if !errors.As(err, &netErr) || !netErr.Timeout() {
+		t.Fatalf("expected timeout error, got %v", err)
 	}
 }
 
