@@ -130,7 +130,7 @@ damage meter field follows the official documentation spelling
 ## Errors
 
 HTTP errors are returned as `*APIError` with `StatusCode`, `Method`, `Path`
-and `ResponseBody`. When a JSON error envelope with a non-empty `Error.Code`
+(including any query string) and `ResponseBody`. When a JSON error envelope with a non-empty `Error.Code`
 (`{"Error": {"Code", "Message", "Details"}}`) is received, it is additionally
 exposed through the typed `Envelope *ErrorEnvelope` field; other bodies leave
 it nil and remain available via `ResponseBody`. Error bodies are capped at

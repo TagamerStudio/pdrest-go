@@ -26,7 +26,7 @@ type APIError struct {
 	StatusCode int
 	// Method is the HTTP method of the request.
 	Method string
-	// Path is the path of the request.
+	// Path is the endpoint path of the request, including any query string.
 	Path string
 	// Envelope is the decoded documented error envelope, or nil when the
 	// response body does not contain a JSON envelope with a non-empty Error.Code.
