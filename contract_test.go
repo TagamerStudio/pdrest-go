@@ -421,6 +421,17 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 		{
+			name:         "ban-empty",
+			verify:       verifyBan,
+			method:       http.MethodPost,
+			path:         "/ban/" + contractPlayer,
+			requestBody:  `{}`,
+			responseBody: postResponse(t, postResponses, "/ban/"+contractPlayer),
+			invoke: func(client *Client) (any, error) {
+				return client.Ban(context.Background(), contractPlayer, "", false)
+			},
+		},
+		{
 			name:         "unban",
 			verify:       verifyUnban,
 			method:       http.MethodPost,
@@ -429,6 +440,17 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			responseBody: postResponse(t, postResponses, "/unban/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.Unban(context.Background(), contractPlayer, "Appeal accepted")
+			},
+		},
+		{
+			name:         "unban-empty",
+			verify:       verifyUnban,
+			method:       http.MethodPost,
+			path:         "/unban/" + contractPlayer,
+			requestBody:  `{}`,
+			responseBody: postResponse(t, postResponses, "/unban/"+contractPlayer),
+			invoke: func(client *Client) (any, error) {
+				return client.Unban(context.Background(), contractPlayer, "")
 			},
 		},
 		{
@@ -487,6 +509,17 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			responseBody: postResponse(t, postResponses, "/kick/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.Kick(context.Background(), contractPlayer, "Please reconnect")
+			},
+		},
+		{
+			name:         "kick-empty",
+			verify:       verifyKick,
+			method:       http.MethodPost,
+			path:         "/kick/" + contractPlayer,
+			requestBody:  `{}`,
+			responseBody: postResponse(t, postResponses, "/kick/"+contractPlayer),
+			invoke: func(client *Client) (any, error) {
+				return client.Kick(context.Background(), contractPlayer, "")
 			},
 		},
 		{
