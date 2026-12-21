@@ -8,11 +8,21 @@ while on `v0.x`, breaking changes bump the minor version.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
 ### Changed
 
+- Added REST API onboarding (enabling the API, tokens, permissions) and
+  documented native Linux paths alongside Windows/Wine; aligned local check
+  instructions with `make check`.
+- Clarified godoc for request semantics (banlist filters, `SendType`, player
+  identifiers, optional reasons, base URL rules) and trimmed redundant field
+  comments.
 - Removed the coverage gate from `make check` and CI; coverage is still
   reported in the CI summary. `make check` now runs the test suite once, and
   the release workflow no longer runs `go mod verify`.
+- Consolidated endpoint contract tests, added context/timeout/proxy coverage,
+  and covered error response truncation.
 
 ### Fixed
 
