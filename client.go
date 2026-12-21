@@ -833,7 +833,7 @@ func validHostname(host string) bool {
 	if !validHostnameLabels(host) {
 		return false
 	}
-	return host[0] != '-' && host[len(host)-1] != '-'
+	return host[len(host)-1] != '-'
 }
 
 // validHostnameLabels checks DNS label structure: non-empty labels of at most
