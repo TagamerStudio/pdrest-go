@@ -29,7 +29,7 @@ type APIError struct {
 	// Path is the path of the request.
 	Path string
 	// Envelope is the decoded documented error envelope, or nil when the
-	// response body does not follow the envelope shape.
+	// response body does not contain a JSON envelope with a non-empty Error.Code.
 	Envelope *ErrorEnvelope
 	// ResponseBody is the decoded body of the error response.
 	ResponseBody any

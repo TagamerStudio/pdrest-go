@@ -64,9 +64,9 @@ _, err = client.Alert(context.Background(), "Server restart in 5 minutes")
 
 All request methods accept a `context.Context` for cancellation and timeouts.
 
-The base URL port is optional: `http` defaults to `17993` (PalDefender's
-default) and `https` to `443`. Hosts must be IP addresses or RFC 1123 DNS
-hostnames.
+The base URL scheme defaults to `http` when omitted; use `https://` for TLS.
+The port is optional: `http` defaults to `17993` (PalDefender's default) and
+`https` to `443`. Hosts must be IP addresses or RFC 1123 DNS hostnames.
 
 ### Options
 
