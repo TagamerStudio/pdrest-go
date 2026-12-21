@@ -35,6 +35,7 @@ type APIError struct {
 	ResponseBody any
 }
 
+// Error implements the error interface.
 func (e *APIError) Error() string {
 	return fmt.Sprintf("pdrest api error: status=%d method=%s path=%s body=%v", e.StatusCode, e.Method, e.Path, e.ResponseBody)
 }

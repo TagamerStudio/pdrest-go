@@ -158,9 +158,6 @@ func (c *Client) Close() error {
 }
 
 func (c *Client) buildURL(endpoint string) string {
-	if !strings.HasPrefix(endpoint, "/") {
-		endpoint = "/" + endpoint
-	}
 	return c.baseURL + apiPrefix + endpoint
 }
 
@@ -412,8 +409,9 @@ func (c *Client) GivePals(ctx context.Context, playerIdentifier string, pals ...
 	return c.doPost(ctx, fmt.Sprintf("/give/pals/%s", part), map[string]any{"Pals": pals})
 }
 
-// GivePalTemplates grants pal templates to the player identified by
-// playerIdentifier, which may be a UserId or PlayerUID.
+// GivePalTemplates grants one or more pal templates from Pals/Templates/ to
+// the player identified by playerIdentifier, which may be a UserId or
+// PlayerUID. At least one non-empty template name is required.
 func (c *Client) GivePalTemplates(ctx context.Context, playerIdentifier string, templates ...string) (*GrantResult, error) {
 	if err := validateTemplates(templates); err != nil {
 		return nil, err
@@ -452,8 +450,11 @@ func (c *Client) GiveProgression(ctx context.Context, playerIdentifier string, r
 	return c.doPost(ctx, fmt.Sprintf("/give/progression/%s", part), request)
 }
 
-// LearnTech unlocks technologies for the player identified by playerIdentifier,
-// which may be a UserId or PlayerUID.
+// LearnTech unlocks one or more technologies for the player identified by
+// playerIdentifier, which may be a UserId or PlayerUID. At least one
+// technology ID is required; "All" (case-insensitive) is only valid when
+// passed alone. A single ID or "All" is sent as a string, and multiple IDs as
+// an array.
 func (c *Client) LearnTech(ctx context.Context, playerIdentifier string, technology ...string) (*LearnTechResponse, error) {
 	payload, err := technologyPayload(technology)
 	if err != nil {
@@ -470,8 +471,11 @@ func (c *Client) LearnTech(ctx context.Context, playerIdentifier string, technol
 	return &result, nil
 }
 
-// ForgetTech removes technologies from the player identified by
-// playerIdentifier, which may be a UserId or PlayerUID.
+// ForgetTech removes one or more technologies from the player identified by
+// playerIdentifier, which may be a UserId or PlayerUID. At least one
+// technology ID is required; "All" (case-insensitive) is only valid when
+// passed alone. A single ID or "All" is sent as a string, and multiple IDs as
+// an array.
 func (c *Client) ForgetTech(ctx context.Context, playerIdentifier string, technology ...string) (*ForgetTechResponse, error) {
 	payload, err := technologyPayload(technology)
 	if err != nil {
@@ -539,9 +543,10 @@ func (c *Client) SummonNPC(ctx context.Context, request *SummonNPCRequest) (*Sum
 	return &result, nil
 }
 
-// Ban bans the player or IP identified by playerIdentifier; ip selects between
-// the two. playerIdentifier may be a UserId or PlayerUID. An empty reason is
-// omitted from the request body.
+// Ban bans the user identified by playerIdentifier, which may be a UserId or
+// PlayerUID. When ip is true, the player's resolved IP address is banned as
+// well; use BanIP to ban an IP directly. An empty reason is omitted from the
+// request body.
 func (c *Client) Ban(ctx context.Context, playerIdentifier, reason string, ip bool) (*BanResponse, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
