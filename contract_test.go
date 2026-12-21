@@ -69,7 +69,15 @@ func TestDocumentedRESTContract_Errors(t *testing.T) {
 				t.Fatalf("NewClient failed: %v", err)
 			}
 			_, err = endpoint.invoke(client)
-			assertAPIError(t, err, http.StatusBadRequest)
+			apiErr := assertAPIError(t, err, http.StatusBadRequest)
+			wantPath := endpoint.path
+			if endpoint.query != "" {
+				wantPath += "?" + endpoint.query
+			}
+			if apiErr.Method != endpoint.method || apiErr.Path != wantPath {
+				t.Fatalf("unexpected request metadata: got %s %s, want %s %s",
+					apiErr.Method, apiErr.Path, endpoint.method, wantPath)
+			}
 		})
 	}
 }
@@ -121,10 +129,10 @@ func assertAPIErrorStatus(t *testing.T, status int, invoke func(*Client) error) 
 	if err != nil {
 		t.Fatalf("NewClient failed: %v", err)
 	}
-	assertAPIError(t, invoke(client), status)
+	_ = assertAPIError(t, invoke(client), status)
 }
 
-func assertAPIError(t *testing.T, err error, status int) {
+func assertAPIError(t *testing.T, err error, status int) *APIError {
 	t.Helper()
 	if err == nil {
 		t.Fatalf("expected status %d error", status)
@@ -141,6 +149,7 @@ func assertAPIError(t *testing.T, err error, status int) {
 		apiErr.Envelope.Error.Message != "request failed" {
 		t.Fatalf("expected documented error envelope, got %+v", apiErr.Envelope)
 	}
+	return apiErr
 }
 
 func documentedContractEndpoints(t *testing.T) []contractEndpoint {

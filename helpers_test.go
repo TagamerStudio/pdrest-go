@@ -163,6 +163,7 @@ func TestNormalizeBaseURL(t *testing.T) {
 		{"no scheme with port", "127.0.0.1:17993", "http://127.0.0.1:17993", false},
 		{"no scheme no port", "127.0.0.1", "http://127.0.0.1:17993", false},
 		{"explicit default port", "http://127.0.0.1:17993", "http://127.0.0.1:17993", false},
+		{"root path", "http://127.0.0.1:17993/", "http://127.0.0.1:17993", false},
 		{"https", "https://pd.example.com", "https://pd.example.com:443", false},
 		{"https with port", "https://pd.example.com:17993", "https://pd.example.com:17993", false},
 		{"custom port", "http://host.example:8080", "http://host.example:8080", false},
