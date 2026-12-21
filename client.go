@@ -581,18 +581,15 @@ func (c *Client) Unban(ctx context.Context, userID, reason string) (*UnbanRespon
 // BanIP bans the given IP address. A nil request sends an empty JSON object,
 // and an empty reason is omitted from the request body.
 func (c *Client) BanIP(ctx context.Context, ip string, request *BanIPRequest) (*BanIPResponse, error) {
-	var payload any
-	if request != nil {
-		payload = request
-	} else {
-		payload = map[string]any{}
+	if request == nil {
+		request = &BanIPRequest{}
 	}
 	part, err := c.pathPart("ip", ip)
 	if err != nil {
 		return nil, err
 	}
 	var result BanIPResponse
-	if err := c.requestInto(ctx, http.MethodPost, fmt.Sprintf("/banip/%s", part), payload, &result); err != nil {
+	if err := c.requestInto(ctx, http.MethodPost, fmt.Sprintf("/banip/%s", part), request, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
@@ -601,18 +598,15 @@ func (c *Client) BanIP(ctx context.Context, ip string, request *BanIPRequest) (*
 // UnbanIP unbans the given IP address. A nil request sends an empty JSON
 // object, and an empty reason is omitted from the request body.
 func (c *Client) UnbanIP(ctx context.Context, ip string, request *UnbanIPRequest) (*UnbanIPResponse, error) {
-	var payload any
-	if request != nil {
-		payload = request
-	} else {
-		payload = map[string]any{}
+	if request == nil {
+		request = &UnbanIPRequest{}
 	}
 	part, err := c.pathPart("ip", ip)
 	if err != nil {
 		return nil, err
 	}
 	var result UnbanIPResponse
-	if err := c.requestInto(ctx, http.MethodPost, fmt.Sprintf("/unbanip/%s", part), payload, &result); err != nil {
+	if err := c.requestInto(ctx, http.MethodPost, fmt.Sprintf("/unbanip/%s", part), request, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

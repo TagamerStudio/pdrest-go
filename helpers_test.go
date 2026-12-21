@@ -183,6 +183,7 @@ func TestNormalizeBaseURL(t *testing.T) {
 		{"invalid hostname", "http://exa_mple.com", "", true},
 		{"hostname starting dash", "http://-example.com", "", true},
 		{"hostname label ending dash", "http://example-.com", "", true},
+		{"hostname ending dash", "http://example.com-", "", true},
 		{"hostname label too long", "http://" + strings.Repeat("a", 64) + ".com", "", true},
 		{"hostname too long", "http://" + strings.Repeat("a", 254), "", true},
 		{"invalid port", "http://host:abc", "", true},
