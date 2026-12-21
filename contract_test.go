@@ -1107,13 +1107,15 @@ func assertContractJSON(t *testing.T, name string, got, want []byte) {
 
 	var gotValue, wantValue any
 	if err := json.Unmarshal(got, &gotValue); err != nil {
-		t.Fatalf("%s: invalid JSON: %v", name, err)
+		t.Errorf("%s: invalid JSON: %v", name, err)
+		return
 	}
 	if err := json.Unmarshal(want, &wantValue); err != nil {
-		t.Fatalf("%s: invalid expected JSON: %v", name, err)
+		t.Errorf("%s: invalid expected JSON: %v", name, err)
+		return
 	}
 	if !reflect.DeepEqual(gotValue, wantValue) {
-		t.Fatalf("%s: got %s, want %s", name, got, want)
+		t.Errorf("%s: got %s, want %s", name, got, want)
 	}
 }
 
