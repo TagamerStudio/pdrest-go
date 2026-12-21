@@ -72,9 +72,10 @@ func WithOrigin(origin string) Option {
 
 // WithHTTPClient injects a custom http.Client. The injected client's Timeout
 // is preserved unless WithTimeout is also provided; a zero Timeout disables
-// the default request timeout. The client keeps the injected redirect and
-// proxy policy. Close becomes a no-op because the injected client is owned by
-// the caller.
+// the default request timeout. WithTimeout applies its timeout to a shallow
+// copy, so the injected client is never modified. The client keeps the
+// injected redirect and proxy policy. Close becomes a no-op because the
+// injected client is owned by the caller.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *Client) {
 		c.httpClient = httpClient
@@ -139,7 +140,9 @@ func NewClient(baseURL, bearerToken string, opts ...Option) (*Client, error) {
 		}
 		client.ownClient = true
 	} else if client.timeoutSet {
-		client.httpClient.Timeout = client.timeout
+		cloned := *client.httpClient
+		cloned.Timeout = client.timeout
+		client.httpClient = &cloned
 	}
 
 	return client, nil

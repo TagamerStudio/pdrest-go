@@ -14,6 +14,12 @@ while on `v0.x`, breaking changes bump the minor version.
   reported in the CI summary. `make check` now runs the test suite once, and
   the release workflow no longer runs `go mod verify`.
 
+### Fixed
+
+- Failed `NewClient` validation no longer mutates an injected `http.Client`;
+  `WithTimeout` now overrides the timeout on a shallow copy instead of
+  mutating the caller's client.
+
 ## [0.4.0] - 2026-12-21
 
 ### Changed
