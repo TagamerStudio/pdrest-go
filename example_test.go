@@ -71,7 +71,7 @@ func ExampleClient_GiveItems() {
 	}
 	defer func() { _ = client.Close() }()
 
-	grant, err := client.GiveItems(context.Background(), "steam_76561198012345678", "Money", []any{"Money", 2})
+	grant, err := client.GiveItems(context.Background(), "steam_76561198012345678", pdrest.GiveItem{ItemID: "Money", Count: 3})
 	if err != nil {
 		fmt.Println("request error:", err)
 		return

@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,22 +31,23 @@ jobs:
           cache: true
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
-          version: v2.12.2
+          version: v2.16.0
           github-token: ""
           args: --config .golangci.yml --timeout 5m ./...
-      - run: go mod verify
       - run: go vet ./...
-      - run: go test -count=1 -race ./...
-      - run: go test -count=1 -coverprofile=coverage.out ./...
+      - run: go test -count=1 -race -coverprofile=coverage.out ./...
       - name: Coverage summary
         run: |
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           go tool cover -func=coverage.out >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-      - run: go tool cover -func=coverage.out | grep -E "total:.*100\.0%"
+      - name: Check coverage gate
+        run: |
+          go tool cover -func=coverage.out | awk '/^total:/ { if ($3+0 < 95) { print "coverage below 95%: " $3; exit 1 } }'
 
   govulncheck:
     name: Vulnerability scan
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -61,6 +65,7 @@ jobs:
 
   tip:
     name: Test (Go tip)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true

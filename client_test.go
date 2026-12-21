@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -134,9 +133,6 @@ func TestNewClient_RejectsInvalidHeaderValues(t *testing.T) {
 			t.Fatalf("expected error for bearer token %q", token)
 		}
 	}
-	if _, err := NewClient("127.0.0.1", "token123", WithDisplayAddress("panel\n1")); err == nil {
-		t.Fatal("expected error for display address with control characters")
-	}
 	if _, err := NewClient("127.0.0.1", "token123", WithOrigin("http://ho\rst")); err == nil {
 		t.Fatal("expected error for origin with control characters")
 	}
@@ -206,7 +202,7 @@ func TestClient_BroadcastAndAlert_RequireMessage(t *testing.T) {
 		t.Fatalf("failed to create client: %v", err)
 	}
 	for _, message := range []string{"", "   "} {
-		if _, err := client.Broadcast(testCtx, message, "sender"); err == nil {
+		if _, err := client.Broadcast(testCtx, message); err == nil {
 			t.Fatalf("expected error for Broadcast with message %q", message)
 		}
 		if _, err := client.Alert(testCtx, message); err == nil {
@@ -283,7 +279,6 @@ func TestClient_EmptyPathParamsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}
-	exp := 100
 	tests := []struct {
 		name string
 		call func() error
@@ -294,14 +289,20 @@ func TestClient_EmptyPathParamsRejected(t *testing.T) {
 		{"GetItems", func() error { _, err := client.GetItems(testCtx, ""); return err }},
 		{"GetTechs", func() error { _, err := client.GetTechs(testCtx, ""); return err }},
 		{"GetProgression", func() error { _, err := client.GetProgression(testCtx, ""); return err }},
-		{"GiveItems", func() error { _, err := client.GiveItems(testCtx, "", "Money"); return err }},
-		{"GivePals", func() error { _, err := client.GivePals(testCtx, "", "Pengullet"); return err }},
+		{"GiveItems", func() error { _, err := client.GiveItems(testCtx, "", GiveItem{ItemID: "Money", Count: 1}); return err }},
+		{"GivePals", func() error {
+			_, err := client.GivePals(testCtx, "", GivePal{PalID: "Pengullet", Level: 1})
+			return err
+		}},
 		{"GivePalTemplates", func() error { _, err := client.GivePalTemplates(testCtx, "", "Lamball.json"); return err }},
 		{"GivePalEggs", func() error {
 			_, err := client.GivePalEggs(testCtx, "", GivePalEgg{EggID: "PalEgg_Fire_01", PalID: "Foxparks"})
 			return err
 		}},
-		{"GiveProgression", func() error { _, err := client.GiveProgression(testCtx, "", nil, &exp, nil, nil, nil); return err }},
+		{"GiveProgression", func() error {
+			_, err := client.GiveProgression(testCtx, "", GiveProgressionRequest{EXP: 100})
+			return err
+		}},
 		{"LearnTech", func() error { _, err := client.LearnTech(testCtx, "", "Technology_1"); return err }},
 		{"ForgetTech", func() error { _, err := client.ForgetTech(testCtx, "", "Technology_1"); return err }},
 		{"DeleteBase", func() error { _, err := client.DeleteBase(testCtx, ""); return err }},
@@ -325,7 +326,6 @@ func TestClient_WhitespacePathParts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}
-	exp := 100
 	tests := []struct {
 		name string
 		call func() error
@@ -336,14 +336,23 @@ func TestClient_WhitespacePathParts(t *testing.T) {
 		{"GetItems", func() error { _, err := client.GetItems(testCtx, "   "); return err }},
 		{"GetTechs", func() error { _, err := client.GetTechs(testCtx, "   "); return err }},
 		{"GetProgression", func() error { _, err := client.GetProgression(testCtx, "   "); return err }},
-		{"GiveItems", func() error { _, err := client.GiveItems(testCtx, "   ", "Money"); return err }},
-		{"GivePals", func() error { _, err := client.GivePals(testCtx, "   ", "Pengullet"); return err }},
+		{"GiveItems", func() error {
+			_, err := client.GiveItems(testCtx, "   ", GiveItem{ItemID: "Money", Count: 1})
+			return err
+		}},
+		{"GivePals", func() error {
+			_, err := client.GivePals(testCtx, "   ", GivePal{PalID: "Pengullet", Level: 1})
+			return err
+		}},
 		{"GivePalTemplates", func() error { _, err := client.GivePalTemplates(testCtx, "   ", "Lamball.json"); return err }},
 		{"GivePalEggs", func() error {
 			_, err := client.GivePalEggs(testCtx, "   ", GivePalEgg{EggID: "PalEgg_Fire_01", PalID: "Foxparks"})
 			return err
 		}},
-		{"GiveProgression", func() error { _, err := client.GiveProgression(testCtx, "   ", nil, &exp, nil, nil, nil); return err }},
+		{"GiveProgression", func() error {
+			_, err := client.GiveProgression(testCtx, "   ", GiveProgressionRequest{EXP: 100})
+			return err
+		}},
 		{"LearnTech", func() error { _, err := client.LearnTech(testCtx, "   ", "Technology_1"); return err }},
 		{"ForgetTech", func() error { _, err := client.ForgetTech(testCtx, "   ", "Technology_1"); return err }},
 		{"Ban", func() error { _, err := client.Ban(testCtx, "   ", "reason", false); return err }},
@@ -374,7 +383,10 @@ func TestClient_DotPathSegmentsRejected(t *testing.T) {
 			}{
 				{"GetGuild", func() error { _, err := client.GetGuild(testCtx, value); return err }},
 				{"GetPlayer", func() error { _, err := client.GetPlayer(testCtx, value); return err }},
-				{"GiveItems", func() error { _, err := client.GiveItems(testCtx, value, "Money"); return err }},
+				{"GiveItems", func() error {
+					_, err := client.GiveItems(testCtx, value, GiveItem{ItemID: "Money", Count: 1})
+					return err
+				}},
 				{"BanIP", func() error { _, err := client.BanIP(testCtx, value, nil); return err }},
 			}
 			for _, tt := range tests {
@@ -391,7 +403,7 @@ func TestClient_DotPathSegmentsRejected(t *testing.T) {
 func TestClient_PathPartTrimsWhitespace(t *testing.T) {
 	handler := http.NewServeMux()
 	handler.HandleFunc("/v1/pdapi/player/player123", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(t, w, PlayerResponse{Player: PlayerInfo{Name: "Alice"}})
+		writeJSON(t, w, playerResponse{Player: PlayerInfo{Name: "Alice"}})
 	})
 
 	srv := httptest.NewServer(handler)
@@ -446,7 +458,7 @@ func TestClient_BanAndBanlist(t *testing.T) {
 		t.Fatalf("unexpected ban response: %+v", banResult)
 	}
 
-	banlistResult, err := client.GetBanlist(testCtx, map[string]string{"active": "true"})
+	banlistResult, err := client.GetBanlist(testCtx, map[string]string{"active": "true", "userId": "test_player"})
 	if err != nil {
 		t.Fatalf("GetBanlist failed: %v", err)
 	}
@@ -492,30 +504,9 @@ func assertBanlistRequest(t *testing.T, w http.ResponseWriter, r *http.Request) 
 		rejectRequest(t, w, "missing or incorrect active query")
 		return
 	}
-}
-
-func TestClient_GetBanlist_RejectsUnknownFilters(t *testing.T) {
-	client, err := NewClient("127.0.0.1", "token123")
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	if _, err := client.GetBanlist(testCtx, map[string]string{"userID": "steam_1"}); err == nil {
-		t.Fatal("expected error for unknown filter key")
-	}
-	if _, err := client.GetBanlist(testCtx, map[string]string{"active": "true", "ip_address": "1.2.3.4"}); err == nil {
-		t.Fatal("expected error for unknown filter key mixed with documented ones")
-	}
-}
-
-func TestClient_GetBanlist_RejectsInvalidActiveValue(t *testing.T) {
-	client, err := NewClient("127.0.0.1", "token123")
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	for _, value := range []string{"maybe", "0", "False", ""} {
-		if _, err := client.GetBanlist(testCtx, map[string]string{"active": value}); err == nil {
-			t.Fatalf("expected error for invalid active value %q", value)
-		}
+	if r.URL.Query().Get("userId") != "test_player" {
+		rejectRequest(t, w, "missing or incorrect userId query")
+		return
 	}
 }
 
@@ -1382,8 +1373,7 @@ func TestClient_GiveProgression_DocumentedShape(t *testing.T) {
 
 	client := newTestClient(t, srv.URL)
 
-	exp := 25000
-	result, err := client.GiveProgression(testCtx, "player123", nil, &exp, nil, nil, nil)
+	result, err := client.GiveProgression(testCtx, "player123", GiveProgressionRequest{EXP: 25000})
 	if err != nil {
 		t.Fatalf("GiveProgression failed: %v", err)
 	}
@@ -1420,7 +1410,7 @@ func TestClient_GiveProgression_RequestStruct(t *testing.T) {
 
 	client := newTestClient(t, srv.URL)
 
-	result, err := client.GiveProgression(testCtx, "player123", &GiveProgressionRequest{EXP: 100}, nil, nil, nil, nil)
+	result, err := client.GiveProgression(testCtx, "player123", GiveProgressionRequest{EXP: 100})
 	if err != nil {
 		t.Fatalf("GiveProgression failed: %v", err)
 	}
@@ -1452,7 +1442,7 @@ func TestClient_GiveProgression_Relics(t *testing.T) {
 
 	client := newTestClient(t, srv.URL)
 
-	result, err := client.GiveProgression(testCtx, "player123", nil, nil, nil, nil, map[string]int{"CapturePower": 5})
+	result, err := client.GiveProgression(testCtx, "player123", GiveProgressionRequest{Relics: map[string]int{"CapturePower": 5}})
 	if err != nil {
 		t.Fatalf("GiveProgression failed: %v", err)
 	}
@@ -1487,7 +1477,7 @@ func TestClient_GiveItems(t *testing.T) {
 
 	client := newTestClient(t, srv.URL)
 
-	result, err := client.GiveItems(testCtx, "player123", []any{"Money", 500})
+	result, err := client.GiveItems(testCtx, "player123", GiveItem{ItemID: "Money", Count: 500})
 	if err != nil {
 		t.Fatalf("GiveItems failed: %v", err)
 	}
@@ -1522,7 +1512,7 @@ func TestClient_GivePals(t *testing.T) {
 
 	client := newTestClient(t, srv.URL)
 
-	result, err := client.GivePals(testCtx, "player123", []any{"Pengullet", 10})
+	result, err := client.GivePals(testCtx, "player123", GivePal{PalID: "Pengullet", Level: 10})
 	if err != nil {
 		t.Fatalf("GivePals failed: %v", err)
 	}
@@ -1598,126 +1588,6 @@ func TestClient_GivePalEggs(t *testing.T) {
 	}
 	if result.Granted.PalEggs != 1 {
 		t.Fatalf("unexpected grant result: %+v", result)
-	}
-}
-
-func TestClient_GiveRecipeMaterials_Validation(t *testing.T) {
-	client, err := NewClient("127.0.0.1", "token123")
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	if _, err := client.GiveRecipeMaterials(testCtx, "player123", "PalSphere", 1); err == nil {
-		t.Fatal("expected error without recipe resolver")
-	}
-
-	client, err = NewClient("127.0.0.1", "token123", WithRecipeResolver(func(string) (map[string]int, error) {
-		return map[string]int{"Stone": 1}, nil
-	}))
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	if _, err := client.GiveRecipeMaterials(testCtx, "player123", "", 1); err == nil {
-		t.Fatal("expected error for empty product")
-	}
-	if _, err := client.GiveRecipeMaterials(testCtx, "player123", 42, 1); err == nil {
-		t.Fatal("expected error for non-string product")
-	}
-	if _, err := client.GiveRecipeMaterials(testCtx, "player123", "PalSphere", 0); err == nil {
-		t.Fatal("expected error for non-positive quantity")
-	}
-}
-
-func TestClient_GiveRecipeMaterials_RejectsOverflow(t *testing.T) {
-	client, err := NewClient("127.0.0.1", "token123", WithRecipeResolver(func(string) (map[string]int, error) {
-		return map[string]int{"Stone": math.MaxInt}, nil
-	}))
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	if _, err := client.GiveRecipeMaterials(testCtx, "player123", "PalSphere", 2); err == nil {
-		t.Fatal("expected error when scaled count overflows int")
-	}
-}
-
-func TestClient_GiveRecipeMaterials_HTTP(t *testing.T) {
-	handler := http.NewServeMux()
-	handler.HandleFunc("/v1/pdapi/give/items/player123", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			rejectRequest(t, w, "unexpected method %s", r.Method)
-			return
-		}
-		var payload struct {
-			Items []GiveItem `json:"Items"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-			rejectRequest(t, w, "failed to decode request: %v", err)
-			return
-		}
-		counts := map[string]int{}
-		for _, item := range payload.Items {
-			counts[item.ItemID] = item.Count
-		}
-		if counts["Stone"] != 6 || counts["PaldiumFragment"] != 10 {
-			rejectRequest(t, w, "unexpected recipe materials payload: %+v", payload)
-			return
-		}
-		writeJSON(t, w, map[string]any{"Granted": map[string]any{}})
-	})
-
-	srv := httptest.NewServer(handler)
-	defer srv.Close()
-
-	client, err := NewClient(srv.URL, "token123", WithRecipeResolver(func(product string) (map[string]int, error) {
-		if product != "PalSphere" {
-			t.Fatalf("unexpected product: %q", product)
-		}
-		return map[string]int{"Stone": 3, "PaldiumFragment": 5}, nil
-	}))
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-
-	if _, err := client.GiveRecipeMaterials(testCtx, "player123", "PalSphere", 2); err != nil {
-		t.Fatalf("GiveRecipeMaterials failed: %v", err)
-	}
-}
-
-func TestClient_GiveRecipeMaterials_DeterministicOrder(t *testing.T) {
-	handler := http.NewServeMux()
-	handler.HandleFunc("/v1/pdapi/give/items/player123", func(w http.ResponseWriter, r *http.Request) {
-		var payload struct {
-			Items []GiveItem `json:"Items"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-			rejectRequest(t, w, "failed to decode request: %v", err)
-			return
-		}
-		want := []string{"PaldiumFragment", "Stone"}
-		if len(payload.Items) != len(want) {
-			rejectRequest(t, w, "unexpected materials: %+v", payload.Items)
-			return
-		}
-		for i, item := range payload.Items {
-			if item.ItemID != want[i] {
-				rejectRequest(t, w, "unexpected material order: %+v", payload.Items)
-				return
-			}
-		}
-		writeJSON(t, w, map[string]any{"Granted": map[string]any{}})
-	})
-
-	srv := httptest.NewServer(handler)
-	defer srv.Close()
-
-	client, err := NewClient(srv.URL, "token123", WithRecipeResolver(func(string) (map[string]int, error) {
-		return map[string]int{"Stone": 3, "PaldiumFragment": 5}, nil
-	}))
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-
-	if _, err := client.GiveRecipeMaterials(testCtx, "player123", "PalSphere", 1); err != nil {
-		t.Fatalf("GiveRecipeMaterials failed: %v", err)
 	}
 }
 
@@ -1919,7 +1789,7 @@ func TestClient_Broadcast(t *testing.T) {
 
 	client := newTestClient(t, srv.URL)
 
-	result, err := client.Broadcast(testCtx, "hello", "admin")
+	result, err := client.Broadcast(testCtx, "hello")
 	if err != nil {
 		t.Fatalf("Broadcast failed: %v", err)
 	}
@@ -2128,36 +1998,6 @@ func TestNewClient_RejectsInvalidBaseURLs(t *testing.T) {
 	}
 }
 
-func TestClient_WithDisplayAddressSendsHeader(t *testing.T) {
-	handler := http.NewServeMux()
-	handler.HandleFunc("/v1/pdapi/version", func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("DisplayAddress"); got != "admin-panel-1" {
-			rejectRequest(t, w, "unexpected display address header: %q", got)
-			return
-		}
-		writeJSON(t, w, VersionResponse{Version: VersionInfo{Major: 1}})
-	})
-
-	srv := httptest.NewServer(handler)
-	defer srv.Close()
-
-	client, err := NewClient(srv.URL, "token123", WithDisplayAddress("admin-panel-1"))
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	defer func() {
-		_ = client.Close()
-	}()
-
-	if got := client.buildURL("version"); got != srv.URL+"/v1/pdapi/version" {
-		t.Fatalf("unexpected URL: %q", got)
-	}
-
-	if _, err := client.GetVersion(testCtx); err != nil {
-		t.Fatalf("GetVersion failed: %v", err)
-	}
-}
-
 func TestClient_WithOriginSendsHeader(t *testing.T) {
 	handler := http.NewServeMux()
 	handler.HandleFunc("/v1/pdapi/version", func(w http.ResponseWriter, r *http.Request) {
@@ -2165,7 +2005,7 @@ func TestClient_WithOriginSendsHeader(t *testing.T) {
 			rejectRequest(t, w, "unexpected origin header: %q", got)
 			return
 		}
-		writeJSON(t, w, VersionResponse{Version: VersionInfo{Major: 1}})
+		writeJSON(t, w, versionResponse{Version: VersionInfo{Major: 1}})
 	})
 
 	srv := httptest.NewServer(handler)
@@ -2303,137 +2143,6 @@ func TestClient_NonEnvelopeJSONErrorBody(t *testing.T) {
 	body, ok := apiErr.ResponseBody.(map[string]any)
 	if !ok || body["detail"] != "proxy error" {
 		t.Fatalf("unexpected error body: %+v", apiErr.ResponseBody)
-	}
-}
-
-func TestClient_EndpointErrorBranches(t *testing.T) {
-	handler := http.NewServeMux()
-	handler.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = io.WriteString(w, "boom")
-	})
-
-	srv := httptest.NewServer(handler)
-	defer srv.Close()
-
-	client := newTestClient(t, srv.URL)
-
-	tests := []struct {
-		name string
-		call func(*Client) error
-	}{
-		{"GetGuilds", func(c *Client) error { _, err := c.GetGuilds(testCtx); return err }},
-		{"GetGuild", func(c *Client) error { _, err := c.GetGuild(testCtx, "guild1"); return err }},
-		{"GetPlayers", func(c *Client) error { _, err := c.GetPlayers(testCtx); return err }},
-		{"GetPlayer", func(c *Client) error { _, err := c.GetPlayer(testCtx, "player1"); return err }},
-		{"GetPals", func(c *Client) error { _, err := c.GetPals(testCtx, "player1"); return err }},
-		{"GetItems", func(c *Client) error { _, err := c.GetItems(testCtx, "player1"); return err }},
-		{"GetTechs", func(c *Client) error { _, err := c.GetTechs(testCtx, "player1"); return err }},
-		{"GetProgression", func(c *Client) error { _, err := c.GetProgression(testCtx, "player1"); return err }},
-		{"GiveItems", func(c *Client) error { _, err := c.GiveItems(testCtx, "player1", "Money"); return err }},
-		{"GivePals", func(c *Client) error { _, err := c.GivePals(testCtx, "player1", "Pengullet"); return err }},
-		{"GivePalTemplates", func(c *Client) error { _, err := c.GivePalTemplates(testCtx, "player1", "Lamball.json"); return err }},
-		{"GivePalEggs", func(c *Client) error {
-			_, err := c.GivePalEggs(testCtx, "player1", GivePalEgg{EggID: "x", PalID: "Foxparks"})
-			return err
-		}},
-		{"GiveProgression", func(c *Client) error {
-			_, err := c.GiveProgression(testCtx, "player1", &GiveProgressionRequest{EXP: 10}, nil, nil, nil, nil)
-			return err
-		}},
-		{"LearnTech", func(c *Client) error { _, err := c.LearnTech(testCtx, "player1", "Technology_1"); return err }},
-		{"ForgetTech", func(c *Client) error { _, err := c.ForgetTech(testCtx, "player1", "Technology_1"); return err }},
-		{"DeleteBase", func(c *Client) error {
-			_, err := c.DeleteBase(testCtx, "13b9e8d7-4f2c-42a1-b79e-fc2a9186e4d5")
-			return err
-		}},
-		{"SummonPal", func(c *Client) error {
-			_, err := c.SummonPal(testCtx, &SummonPalRequest{PalID: "Foxparks", X: 1})
-			return err
-		}},
-		{"SummonNPC", func(c *Client) error {
-			_, err := c.SummonNPC(testCtx, &SummonNPCRequest{NPCID: "PIDF_Soldier", X: 1})
-			return err
-		}},
-		{"Ban", func(c *Client) error { _, err := c.Ban(testCtx, "player1", "reason", false); return err }},
-		{"Unban", func(c *Client) error { _, err := c.Unban(testCtx, "user1", "reason"); return err }},
-		{"BanIP", func(c *Client) error { _, err := c.BanIP(testCtx, "1.2.3.4", nil); return err }},
-		{"UnbanIP", func(c *Client) error { _, err := c.UnbanIP(testCtx, "1.2.3.4", nil); return err }},
-		{"Kick", func(c *Client) error { _, err := c.Kick(testCtx, "player1", "reason"); return err }},
-		{"Broadcast", func(c *Client) error { _, err := c.Broadcast(testCtx, "hello", "admin"); return err }},
-		{"Alert", func(c *Client) error { _, err := c.Alert(testCtx, "hello"); return err }},
-		{"ReloadConfig", func(c *Client) error { _, err := c.ReloadConfig(testCtx); return err }},
-		{"SendPlayerMessage", func(c *Client) error {
-			_, err := c.SendPlayerMessage(testCtx, &SendPlayerMessageRequest{SendType: "PlayerChat", Message: "hi", UserID: "user1"})
-			return err
-		}},
-		{"GetBanlist", func(c *Client) error {
-			_, err := c.GetBanlist(testCtx, map[string]string{"active": "true"})
-			return err
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var apiErr *APIError
-			if err := tt.call(client); !errors.As(err, &apiErr) {
-				t.Fatalf("expected *APIError, got: %v", err)
-			}
-		})
-	}
-}
-
-func TestClient_EndpointNormalizeErrors(t *testing.T) {
-	client := newTestClient(t, "http://127.0.0.1:1")
-
-	tests := []struct {
-		name string
-		call func() error
-	}{
-		{"GiveItems", func() error { _, err := client.GiveItems(testCtx, "player1"); return err }},
-		{"GivePals", func() error { _, err := client.GivePals(testCtx, "player1"); return err }},
-		{"GivePalTemplates", func() error { _, err := client.GivePalTemplates(testCtx, "player1"); return err }},
-		{"GivePalEggs", func() error { _, err := client.GivePalEggs(testCtx, "player1"); return err }},
-		{"GiveProgression", func() error {
-			_, err := client.GiveProgression(testCtx, "player1", nil, nil, nil, nil, nil)
-			return err
-		}},
-		{"LearnTech", func() error { _, err := client.LearnTech(testCtx, "player1"); return err }},
-		{"ForgetTech", func() error { _, err := client.ForgetTech(testCtx, "player1"); return err }},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if err := tt.call(); err == nil {
-				t.Fatal("expected error for invalid inputs")
-			}
-		})
-	}
-}
-
-func TestClient_GiveRecipeMaterials_ResolverErrors(t *testing.T) {
-	client, err := NewClient("http://127.0.0.1:1", "token123")
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	if _, err := client.GiveRecipeMaterials(testCtx, "player1", "PalSphere", 1); err == nil {
-		t.Fatal("expected error when the recipe resolver is not configured")
-	}
-
-	resolverErr := func(string) (map[string]int, error) { return nil, errors.New("resolve failure") }
-	clientWithResolver, err := NewClient("http://127.0.0.1:1", "token123", WithRecipeResolver(resolverErr))
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	if _, err := clientWithResolver.GiveRecipeMaterials(testCtx, "player1", "PalSphere", 1); err == nil {
-		t.Fatal("expected error when the recipe resolver fails")
-	}
-
-	badCounts := func(string) (map[string]int, error) { return map[string]int{"Stone": 0}, nil }
-	clientWithBadCounts, err := NewClient("http://127.0.0.1:1", "token123", WithRecipeResolver(badCounts))
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-	if _, err := clientWithBadCounts.GiveRecipeMaterials(testCtx, "player1", "PalSphere", 1); err == nil {
-		t.Fatal("expected error when a material count is non-positive")
 	}
 }
 

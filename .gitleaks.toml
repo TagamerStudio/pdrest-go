@@ -1,0 +1,4 @@
+title = "pdrest-go Gitleaks configuration"
+
+[extend]
+useDefault = true
