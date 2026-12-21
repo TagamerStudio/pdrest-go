@@ -409,6 +409,38 @@ func TestClient_ResponseBodyTooLarge(t *testing.T) {
 	}
 }
 
+func TestClient_ErrorResponseBodyTruncated(t *testing.T) {
+	envelope := `{"Error":{"Code":"ERROR_CODE","Message":"too large","Details":"` +
+		strings.Repeat("a", maxErrorBodyBytes) + `"}}`
+	handler := http.NewServeMux()
+	handler.HandleFunc("/v1/pdapi/version", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = io.WriteString(w, envelope)
+	})
+
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+
+	client := newTestClient(t, srv.URL)
+
+	_, err := client.GetVersion(testCtx)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *APIError, got %T: %v", err, err)
+	}
+	if apiErr.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("unexpected api error: %+v", apiErr)
+	}
+	if apiErr.Envelope != nil {
+		t.Fatalf("expected nil envelope for truncated error body, got %+v", apiErr.Envelope)
+	}
+	body, ok := apiErr.ResponseBody.(string)
+	if !ok || len(body) != maxErrorBodyBytes {
+		t.Fatalf("expected %d-byte body string, got %T (len %d)", maxErrorBodyBytes, apiErr.ResponseBody, len(body))
+	}
+}
+
 func TestGuildStorage_UnknownNonObjectKeyIgnored(t *testing.T) {
 	var storage GuildStorage
 	data := []byte(`{"container_id": "cont-1", "current": 1, "max": 100, "available": true, "0": {"item_id": "Money", "count": 5}}`)

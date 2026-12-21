@@ -26,20 +26,20 @@ const (
 )
 
 type contractEndpoint struct {
-	name          string
-	method        string
-	path          string
-	query         string
-	requestBody   string
-	responseBody  string
-	errorStatuses []int
-	invoke        func(*Client) (any, error)
+	name         string
+	method       string
+	path         string
+	query        string
+	requestBody  string
+	responseBody string
+	invoke       func(*Client) (any, error)
+	verify       func(*testing.T, any)
 }
 
 func TestDocumentedRESTContract_Success(t *testing.T) {
 	for _, endpoint := range documentedContractEndpoints(t) {
 		t.Run(endpoint.name, func(t *testing.T) {
-			server := newContractServer(t, endpoint, http.StatusOK)
+			server := newContractServer(t, endpoint)
 			defer server.Close()
 
 			client, err := NewClient(server.URL, contractToken)
@@ -50,36 +50,82 @@ func TestDocumentedRESTContract_Success(t *testing.T) {
 			if err != nil {
 				t.Fatalf("endpoint failed: %v", err)
 			}
-			verify := contractVerifiers[endpoint.name]
-			if verify == nil {
+			if endpoint.verify == nil {
 				t.Fatalf("missing contract verifier for %s", endpoint.name)
 			}
-			verify(t, result)
+			endpoint.verify(t, result)
 		})
 	}
 }
 
-func TestDocumentedRESTContract_ErrorStatuses(t *testing.T) {
+func TestDocumentedRESTContract_Errors(t *testing.T) {
 	for _, endpoint := range documentedContractEndpoints(t) {
-		for _, status := range endpoint.errorStatuses {
-			t.Run(fmt.Sprintf("%s/%d", endpoint.name, status), func(t *testing.T) {
-				assertContractError(t, endpoint, status)
+		t.Run(endpoint.name, func(t *testing.T) {
+			server := newContractErrorServer(t, endpoint, http.StatusBadRequest)
+			defer server.Close()
+
+			client, err := NewClient(server.URL, contractToken)
+			if err != nil {
+				t.Fatalf("NewClient failed: %v", err)
+			}
+			_, err = endpoint.invoke(client)
+			assertAPIError(t, err, http.StatusBadRequest)
+		})
+	}
+}
+
+func TestAPIErrorStatuses(t *testing.T) {
+	statuses := []int{
+		http.StatusBadRequest,
+		http.StatusUnauthorized,
+		http.StatusForbidden,
+		http.StatusNotFound,
+		http.StatusInternalServerError,
+	}
+	methods := []struct {
+		name   string
+		invoke func(*Client) error
+	}{
+		{
+			name: "GET",
+			invoke: func(client *Client) error {
+				_, err := client.GetVersion(context.Background())
+				return err
+			},
+		},
+		{
+			name: "POST",
+			invoke: func(client *Client) error {
+				_, err := client.ReloadConfig(context.Background())
+				return err
+			},
+		},
+	}
+	for _, method := range methods {
+		for _, status := range statuses {
+			t.Run(fmt.Sprintf("%s/%d", method.name, status), func(t *testing.T) {
+				assertAPIErrorStatus(t, status, method.invoke)
 			})
 		}
 	}
 }
 
-func assertContractError(t *testing.T, endpoint contractEndpoint, status int) {
+func assertAPIErrorStatus(t *testing.T, status int, invoke func(*Client) error) {
 	t.Helper()
-
-	server := newContractServer(t, endpoint, status)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeContractError(w, status)
+	}))
 	defer server.Close()
 
 	client, err := NewClient(server.URL, contractToken)
 	if err != nil {
 		t.Fatalf("NewClient failed: %v", err)
 	}
-	_, err = endpoint.invoke(client)
+	assertAPIError(t, invoke(client), status)
+}
+
+func assertAPIError(t *testing.T, err error, status int) {
+	t.Helper()
 	if err == nil {
 		t.Fatalf("expected status %d error", status)
 	}
@@ -91,7 +137,8 @@ func assertContractError(t *testing.T, endpoint contractEndpoint, status int) {
 	if apiErr.StatusCode != status {
 		t.Fatalf("unexpected status: got %d, want %d", apiErr.StatusCode, status)
 	}
-	if apiErr.Envelope == nil || apiErr.Envelope.Error.Code != "ERROR_CODE" {
+	if apiErr.Envelope == nil || apiErr.Envelope.Error.Code != "ERROR_CODE" ||
+		apiErr.Envelope.Error.Message != "request failed" {
 		t.Fatalf("expected documented error envelope, got %+v", apiErr.Envelope)
 	}
 }
@@ -100,122 +147,115 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 	t.Helper()
 
 	postResponses := readContractResponses(t)
-	errorStatuses := []int{
-		http.StatusBadRequest,
-		http.StatusUnauthorized,
-		http.StatusForbidden,
-		http.StatusInternalServerError,
-	}
-	notFoundStatuses := append(append([]int{}, errorStatuses...), http.StatusNotFound)
 
 	return []contractEndpoint{
 		{
-			name:          "version",
-			method:        http.MethodGet,
-			path:          "/version",
-			responseBody:  readContractFixture(t, "version.json"),
-			errorStatuses: errorStatuses,
+			name:         "version",
+			verify:       verifyVersion,
+			method:       http.MethodGet,
+			path:         "/version",
+			responseBody: readContractFixture(t, "version.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetVersion(context.Background())
 			},
 		},
 		{
-			name:          "guilds",
-			method:        http.MethodGet,
-			path:          "/guilds",
-			responseBody:  readContractFixture(t, "guilds.json"),
-			errorStatuses: errorStatuses,
+			name:         "guilds",
+			verify:       verifyGuilds,
+			method:       http.MethodGet,
+			path:         "/guilds",
+			responseBody: readContractFixture(t, "guilds.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetGuilds(context.Background())
 			},
 		},
 		{
-			name:          "guild",
-			method:        http.MethodGet,
-			path:          "/guild/" + contractGuildID,
-			responseBody:  readContractFixture(t, "guild.json"),
-			errorStatuses: notFoundStatuses,
+			name:         "guild",
+			verify:       verifyGuild,
+			method:       http.MethodGet,
+			path:         "/guild/" + contractGuildID,
+			responseBody: readContractFixture(t, "guild.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetGuild(context.Background(), contractGuildID)
 			},
 		},
 		{
-			name:          "players",
-			method:        http.MethodGet,
-			path:          "/players",
-			responseBody:  readContractFixture(t, "players.json"),
-			errorStatuses: errorStatuses,
+			name:         "players",
+			verify:       verifyPlayers,
+			method:       http.MethodGet,
+			path:         "/players",
+			responseBody: readContractFixture(t, "players.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetPlayers(context.Background())
 			},
 		},
 		{
-			name:          "player",
-			method:        http.MethodGet,
-			path:          "/player/" + contractPlayer,
-			responseBody:  readContractFixture(t, "player.json"),
-			errorStatuses: notFoundStatuses,
+			name:         "player",
+			verify:       verifyPlayer,
+			method:       http.MethodGet,
+			path:         "/player/" + contractPlayer,
+			responseBody: readContractFixture(t, "player.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetPlayer(context.Background(), contractPlayer)
 			},
 		},
 		{
-			name:          "pals",
-			method:        http.MethodGet,
-			path:          "/pals/" + contractPlayer,
-			responseBody:  readContractFixture(t, "pals.json"),
-			errorStatuses: notFoundStatuses,
+			name:         "pals",
+			verify:       verifyPals,
+			method:       http.MethodGet,
+			path:         "/pals/" + contractPlayer,
+			responseBody: readContractFixture(t, "pals.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetPals(context.Background(), contractPlayer)
 			},
 		},
 		{
-			name:          "items",
-			method:        http.MethodGet,
-			path:          "/items/" + contractPlayer,
-			responseBody:  readContractFixture(t, "items.json"),
-			errorStatuses: notFoundStatuses,
+			name:         "items",
+			verify:       verifyItems,
+			method:       http.MethodGet,
+			path:         "/items/" + contractPlayer,
+			responseBody: readContractFixture(t, "items.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetItems(context.Background(), contractPlayer)
 			},
 		},
 		{
-			name:          "techs",
-			method:        http.MethodGet,
-			path:          "/techs/" + contractPlayer,
-			responseBody:  readContractFixture(t, "techs.json"),
-			errorStatuses: notFoundStatuses,
+			name:         "techs",
+			verify:       verifyTechs,
+			method:       http.MethodGet,
+			path:         "/techs/" + contractPlayer,
+			responseBody: readContractFixture(t, "techs.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetTechs(context.Background(), contractPlayer)
 			},
 		},
 		{
-			name:          "progression",
-			method:        http.MethodGet,
-			path:          "/progression/" + contractPlayer,
-			responseBody:  readContractFixture(t, "progression.json"),
-			errorStatuses: notFoundStatuses,
+			name:         "progression",
+			verify:       verifyProgression,
+			method:       http.MethodGet,
+			path:         "/progression/" + contractPlayer,
+			responseBody: readContractFixture(t, "progression.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetProgression(context.Background(), contractPlayer)
 			},
 		},
 		{
-			name:          "banlist",
-			method:        http.MethodGet,
-			path:          "/banlist",
-			responseBody:  readContractFixture(t, "banlist.json"),
-			errorStatuses: errorStatuses,
+			name:         "banlist",
+			verify:       verifyBanlist,
+			method:       http.MethodGet,
+			path:         "/banlist",
+			responseBody: readContractFixture(t, "banlist.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetBanlist(context.Background(), nil)
 			},
 		},
 		{
-			name:          "banlist-filtered",
-			method:        http.MethodGet,
-			path:          "/banlist",
-			query:         "active=true&userId=" + contractPlayer,
-			responseBody:  readContractFixture(t, "banlist.json"),
-			errorStatuses: errorStatuses,
+			name:         "banlist-filtered",
+			verify:       verifyBanlist,
+			method:       http.MethodGet,
+			path:         "/banlist",
+			query:        "active=true&userId=" + contractPlayer,
+			responseBody: readContractFixture(t, "banlist.json"),
 			invoke: func(client *Client) (any, error) {
 				return client.GetBanlist(context.Background(), map[string]string{
 					"active": "true",
@@ -224,12 +264,12 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 		{
-			name:          "give-items",
-			method:        http.MethodPost,
-			path:          "/give/items/" + contractPlayer,
-			requestBody:   `{"Items":[{"ItemID":"Money","Count":1},{"ItemID":"Wood","Count":2}]}`,
-			responseBody:  postResponse(t, postResponses, "/give/items/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "give-items",
+			verify:       verifyGiveItems,
+			method:       http.MethodPost,
+			path:         "/give/items/" + contractPlayer,
+			requestBody:  `{"Items":[{"ItemID":"Money","Count":1},{"ItemID":"Wood","Count":2}]}`,
+			responseBody: postResponse(t, postResponses, "/give/items/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.GiveItems(context.Background(), contractPlayer,
 					GiveItem{ItemID: "Money", Count: 1},
@@ -238,34 +278,34 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 		{
-			name:          "give-pals",
-			method:        http.MethodPost,
-			path:          "/give/pals/" + contractPlayer,
-			requestBody:   `{"Pals":[{"PalID":"Foxparks","Level":12}]}`,
-			responseBody:  postResponse(t, postResponses, "/give/pals/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "give-pals",
+			verify:       verifyGivePals,
+			method:       http.MethodPost,
+			path:         "/give/pals/" + contractPlayer,
+			requestBody:  `{"Pals":[{"PalID":"Foxparks","Level":12}]}`,
+			responseBody: postResponse(t, postResponses, "/give/pals/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.GivePals(context.Background(), contractPlayer, GivePal{PalID: "Foxparks", Level: 12})
 			},
 		},
 		{
-			name:          "give-paltemplate",
-			method:        http.MethodPost,
-			path:          "/give/paltemplate/" + contractPlayer,
-			requestBody:   `{"PalTemplates":["ArenaBoss.json"]}`,
-			responseBody:  postResponse(t, postResponses, "/give/paltemplate/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "give-paltemplate",
+			verify:       verifyGivePalTemplates,
+			method:       http.MethodPost,
+			path:         "/give/paltemplate/" + contractPlayer,
+			requestBody:  `{"PalTemplates":["ArenaBoss.json"]}`,
+			responseBody: postResponse(t, postResponses, "/give/paltemplate/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.GivePalTemplates(context.Background(), contractPlayer, "ArenaBoss.json")
 			},
 		},
 		{
-			name:          "give-paleggs",
-			method:        http.MethodPost,
-			path:          "/give/paleggs/" + contractPlayer,
-			requestBody:   `{"PalEggs":[{"EggID":"PalEgg_Fire_01","PalID":"Foxparks","Level":12}]}`,
-			responseBody:  postResponse(t, postResponses, "/give/paleggs/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "give-paleggs",
+			verify:       verifyGivePalEggs,
+			method:       http.MethodPost,
+			path:         "/give/paleggs/" + contractPlayer,
+			requestBody:  `{"PalEggs":[{"EggID":"PalEgg_Fire_01","PalID":"Foxparks","Level":12}]}`,
+			responseBody: postResponse(t, postResponses, "/give/paleggs/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.GivePalEggs(context.Background(), contractPlayer, GivePalEgg{
 					EggID: "PalEgg_Fire_01",
@@ -275,56 +315,56 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 		{
-			name:          "give-progression",
-			method:        http.MethodPost,
-			path:          "/give/progression/" + contractPlayer,
-			requestBody:   `{"EXP":1000}`,
-			responseBody:  postResponse(t, postResponses, "/give/progression/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "give-progression",
+			verify:       verifyGiveProgression,
+			method:       http.MethodPost,
+			path:         "/give/progression/" + contractPlayer,
+			requestBody:  `{"EXP":1000}`,
+			responseBody: postResponse(t, postResponses, "/give/progression/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.GiveProgression(context.Background(), contractPlayer, GiveProgressionRequest{EXP: 1000})
 			},
 		},
 		{
-			name:          "learntech",
-			method:        http.MethodPost,
-			path:          "/learntech/" + contractPlayer,
-			requestBody:   `{"Technology":"Technology_1"}`,
-			responseBody:  postResponse(t, postResponses, "/learntech/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "learntech",
+			verify:       verifyLearnTech,
+			method:       http.MethodPost,
+			path:         "/learntech/" + contractPlayer,
+			requestBody:  `{"Technology":"Technology_1"}`,
+			responseBody: postResponse(t, postResponses, "/learntech/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.LearnTech(context.Background(), contractPlayer, "Technology_1")
 			},
 		},
 		{
-			name:          "forgettech",
-			method:        http.MethodPost,
-			path:          "/forgettech/" + contractPlayer,
-			requestBody:   `{"Technology":"All"}`,
-			responseBody:  postResponse(t, postResponses, "/forgettech/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "forgettech",
+			verify:       verifyForgetTech,
+			method:       http.MethodPost,
+			path:         "/forgettech/" + contractPlayer,
+			requestBody:  `{"Technology":"All"}`,
+			responseBody: postResponse(t, postResponses, "/forgettech/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.ForgetTech(context.Background(), contractPlayer, "All")
 			},
 		},
 		{
-			name:          "deletebase",
-			method:        http.MethodPost,
-			path:          "/deletebase/" + contractBaseID,
-			requestBody:   `{}`,
-			responseBody:  postResponse(t, postResponses, "/deletebase/"+contractBaseID),
-			errorStatuses: errorStatuses,
+			name:         "deletebase",
+			verify:       verifyDeleteBase,
+			method:       http.MethodPost,
+			path:         "/deletebase/" + contractBaseID,
+			requestBody:  `{}`,
+			responseBody: postResponse(t, postResponses, "/deletebase/"+contractBaseID),
 			invoke: func(client *Client) (any, error) {
 				return client.DeleteBase(context.Background(), contractBaseID)
 			},
 		},
 		{
-			name:          "summon-pal",
-			method:        http.MethodPost,
-			path:          "/summon/pal",
-			requestBody:   `{"PalID":"Foxparks","X":230,"Y":-486,"Z":4097,"Level":12,"Uncapturable":true,"DisableAI":true,"DisableDamageMeter":true,"DisableStatuses":["Burn"]}`,
-			responseBody:  postResponse(t, postResponses, "/summon/pal"),
-			errorStatuses: errorStatuses,
+			name:         "summon-pal",
+			verify:       verifySummonPal,
+			method:       http.MethodPost,
+			path:         "/summon/pal",
+			requestBody:  `{"PalID":"Foxparks","X":230,"Y":-486,"Z":4097,"Level":12,"Uncapturable":true,"DisableAI":true,"DisableDamageMeter":true,"DisableStatuses":["Burn"]}`,
+			responseBody: postResponse(t, postResponses, "/summon/pal"),
 			invoke: func(client *Client) (any, error) {
 				return client.SummonPal(context.Background(), &SummonPalRequest{
 					PalID:              "Foxparks",
@@ -340,12 +380,12 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 		{
-			name:          "summon-npc",
-			method:        http.MethodPost,
-			path:          "/summon/npc",
-			requestBody:   `{"NPCID":"PIDF_Soldier_AssaultRifle","X":230,"Y":-486,"Z":4097,"Level":30,"Uncapturable":true,"DisableAI":true}`,
-			responseBody:  postResponse(t, postResponses, "/summon/npc"),
-			errorStatuses: errorStatuses,
+			name:         "summon-npc",
+			verify:       verifySummonNPC,
+			method:       http.MethodPost,
+			path:         "/summon/npc",
+			requestBody:  `{"NPCID":"PIDF_Soldier_AssaultRifle","X":230,"Y":-486,"Z":4097,"Level":30,"Uncapturable":true,"DisableAI":true}`,
+			responseBody: postResponse(t, postResponses, "/summon/npc"),
 			invoke: func(client *Client) (any, error) {
 				return client.SummonNPC(context.Background(), &SummonNPCRequest{
 					NPCID:        "PIDF_Soldier_AssaultRifle",
@@ -359,45 +399,45 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 		{
-			name:          "ban",
-			method:        http.MethodPost,
-			path:          "/ban/" + contractPlayer,
-			requestBody:   `{"Reason":"Rule violation"}`,
-			responseBody:  postResponse(t, postResponses, "/ban/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "ban",
+			verify:       verifyBan,
+			method:       http.MethodPost,
+			path:         "/ban/" + contractPlayer,
+			requestBody:  `{"Reason":"Rule violation"}`,
+			responseBody: postResponse(t, postResponses, "/ban/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.Ban(context.Background(), contractPlayer, "Rule violation", false)
 			},
 		},
 		{
-			name:          "ban-with-ip",
-			method:        http.MethodPost,
-			path:          "/ban/" + contractPlayer,
-			requestBody:   `{"Reason":"Rule violation","IP":true}`,
-			responseBody:  postResponse(t, postResponses, "/ban/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "ban-with-ip",
+			verify:       verifyBan,
+			method:       http.MethodPost,
+			path:         "/ban/" + contractPlayer,
+			requestBody:  `{"Reason":"Rule violation","IP":true}`,
+			responseBody: postResponse(t, postResponses, "/ban/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.Ban(context.Background(), contractPlayer, "Rule violation", true)
 			},
 		},
 		{
-			name:          "unban",
-			method:        http.MethodPost,
-			path:          "/unban/" + contractPlayer,
-			requestBody:   `{"Reason":"Appeal accepted"}`,
-			responseBody:  postResponse(t, postResponses, "/unban/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "unban",
+			verify:       verifyUnban,
+			method:       http.MethodPost,
+			path:         "/unban/" + contractPlayer,
+			requestBody:  `{"Reason":"Appeal accepted"}`,
+			responseBody: postResponse(t, postResponses, "/unban/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.Unban(context.Background(), contractPlayer, "Appeal accepted")
 			},
 		},
 		{
-			name:          "banip",
-			method:        http.MethodPost,
-			path:          "/banip/" + contractIP,
-			requestBody:   `{"Reason":"Rule violation","UserId":"user123"}`,
-			responseBody:  postResponse(t, postResponses, "/banip/"+contractIP),
-			errorStatuses: errorStatuses,
+			name:         "banip",
+			verify:       verifyBanIP,
+			method:       http.MethodPost,
+			path:         "/banip/" + contractIP,
+			requestBody:  `{"Reason":"Rule violation","UserId":"user123"}`,
+			responseBody: postResponse(t, postResponses, "/banip/"+contractIP),
 			invoke: func(client *Client) (any, error) {
 				return client.BanIP(context.Background(), contractIP, &BanIPRequest{
 					Reason: "Rule violation",
@@ -406,89 +446,89 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 		{
-			name:          "banip-empty",
-			method:        http.MethodPost,
-			path:          "/banip/" + contractIP,
-			requestBody:   `{}`,
-			responseBody:  postResponse(t, postResponses, "/banip/"+contractIP),
-			errorStatuses: errorStatuses,
+			name:         "banip-empty",
+			verify:       verifyBanIP,
+			method:       http.MethodPost,
+			path:         "/banip/" + contractIP,
+			requestBody:  `{}`,
+			responseBody: postResponse(t, postResponses, "/banip/"+contractIP),
 			invoke: func(client *Client) (any, error) {
 				return client.BanIP(context.Background(), contractIP, nil)
 			},
 		},
 		{
-			name:          "unbanip",
-			method:        http.MethodPost,
-			path:          "/unbanip/" + contractIP,
-			requestBody:   `{"Reason":"Appeal accepted"}`,
-			responseBody:  postResponse(t, postResponses, "/unbanip/"+contractIP),
-			errorStatuses: errorStatuses,
+			name:         "unbanip",
+			verify:       verifyUnbanIP,
+			method:       http.MethodPost,
+			path:         "/unbanip/" + contractIP,
+			requestBody:  `{"Reason":"Appeal accepted"}`,
+			responseBody: postResponse(t, postResponses, "/unbanip/"+contractIP),
 			invoke: func(client *Client) (any, error) {
 				return client.UnbanIP(context.Background(), contractIP, &UnbanIPRequest{Reason: "Appeal accepted"})
 			},
 		},
 		{
-			name:          "unbanip-empty",
-			method:        http.MethodPost,
-			path:          "/unbanip/" + contractIP,
-			requestBody:   `{}`,
-			responseBody:  postResponse(t, postResponses, "/unbanip/"+contractIP),
-			errorStatuses: errorStatuses,
+			name:         "unbanip-empty",
+			verify:       verifyUnbanIP,
+			method:       http.MethodPost,
+			path:         "/unbanip/" + contractIP,
+			requestBody:  `{}`,
+			responseBody: postResponse(t, postResponses, "/unbanip/"+contractIP),
 			invoke: func(client *Client) (any, error) {
 				return client.UnbanIP(context.Background(), contractIP, nil)
 			},
 		},
 		{
-			name:          "kick",
-			method:        http.MethodPost,
-			path:          "/kick/" + contractPlayer,
-			requestBody:   `{"Reason":"Please reconnect"}`,
-			responseBody:  postResponse(t, postResponses, "/kick/"+contractPlayer),
-			errorStatuses: errorStatuses,
+			name:         "kick",
+			verify:       verifyKick,
+			method:       http.MethodPost,
+			path:         "/kick/" + contractPlayer,
+			requestBody:  `{"Reason":"Please reconnect"}`,
+			responseBody: postResponse(t, postResponses, "/kick/"+contractPlayer),
 			invoke: func(client *Client) (any, error) {
 				return client.Kick(context.Background(), contractPlayer, "Please reconnect")
 			},
 		},
 		{
-			name:          "broadcast",
-			method:        http.MethodPost,
-			path:          "/Broadcast",
-			requestBody:   `{"Message":"Restart in 15 minutes."}`,
-			responseBody:  postResponse(t, postResponses, "/Broadcast"),
-			errorStatuses: errorStatuses,
+			name:         "broadcast",
+			verify:       verifyBroadcast,
+			method:       http.MethodPost,
+			path:         "/Broadcast",
+			requestBody:  `{"Message":"Restart in 15 minutes."}`,
+			responseBody: postResponse(t, postResponses, "/Broadcast"),
 			invoke: func(client *Client) (any, error) {
 				return client.Broadcast(context.Background(), "Restart in 15 minutes.")
 			},
 		},
 		{
-			name:          "alert",
-			method:        http.MethodPost,
-			path:          "/Alert",
-			requestBody:   `{"Message":"Restart now."}`,
-			responseBody:  postResponse(t, postResponses, "/Alert"),
-			errorStatuses: errorStatuses,
+			name:         "alert",
+			verify:       verifyAlert,
+			method:       http.MethodPost,
+			path:         "/Alert",
+			requestBody:  `{"Message":"Restart now."}`,
+			responseBody: postResponse(t, postResponses, "/Alert"),
 			invoke: func(client *Client) (any, error) {
 				return client.Alert(context.Background(), "Restart now.")
 			},
 		},
 		{
-			name:          "reloadconfig",
-			method:        http.MethodPost,
-			path:          "/ReloadConfig",
-			requestBody:   `{}`,
-			responseBody:  postResponse(t, postResponses, "/ReloadConfig"),
-			errorStatuses: errorStatuses,
+			name:         "reloadconfig",
+			verify:       verifyReloadConfig,
+			method:       http.MethodPost,
+			path:         "/ReloadConfig",
+			requestBody:  `{}`,
+			responseBody: postResponse(t, postResponses, "/ReloadConfig"),
 			invoke: func(client *Client) (any, error) {
 				return client.ReloadConfig(context.Background())
 			},
 		},
 		{
-			name:          "send-player-message",
-			method:        http.MethodPost,
-			path:          "/SendPlayerMessage",
-			requestBody:   `{"SendType":"PlayerChat","Message":"Hello","UserID":"steam_76561198012345678"}`,
-			responseBody:  postResponse(t, postResponses, "/SendPlayerMessage"),
-			errorStatuses: errorStatuses,
+			name:         "send-player-message",
+			verify:       verifySendPlayerMessage,
+			method:       http.MethodPost,
+			path:         "/SendPlayerMessage",
+			requestBody:  `{"SendType":"PlayerChat","Message":"Hello","UserID":"steam_76561198012345678"}`,
+			responseBody: postResponse(t, postResponses, "/SendPlayerMessage"),
 			invoke: func(client *Client) (any, error) {
 				return client.SendPlayerMessage(context.Background(), &SendPlayerMessageRequest{
 					SendType: "PlayerChat",
@@ -498,12 +538,12 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 		{
-			name:          "send-player-message-bulk",
-			method:        http.MethodPost,
-			path:          "/SendPlayerMessage",
-			requestBody:   `{"SendType":"PlayerChat","Message":"Hello","UserIDs":["steam_76561198012345678"]}`,
-			responseBody:  postResponse(t, postResponses, "/SendPlayerMessage"),
-			errorStatuses: errorStatuses,
+			name:         "send-player-message-bulk",
+			verify:       verifySendPlayerMessage,
+			method:       http.MethodPost,
+			path:         "/SendPlayerMessage",
+			requestBody:  `{"SendType":"PlayerChat","Message":"Hello","UserIDs":["steam_76561198012345678"]}`,
+			responseBody: postResponse(t, postResponses, "/SendPlayerMessage"),
 			invoke: func(client *Client) (any, error) {
 				return client.SendPlayerMessage(context.Background(), &SendPlayerMessageRequest{
 					SendType: "PlayerChat",
@@ -513,43 +553,6 @@ func documentedContractEndpoints(t *testing.T) []contractEndpoint {
 			},
 		},
 	}
-}
-
-var contractVerifiers = map[string]func(*testing.T, any){
-	"version":                  verifyVersion,
-	"guilds":                   verifyGuilds,
-	"guild":                    verifyGuild,
-	"players":                  verifyPlayers,
-	"player":                   verifyPlayer,
-	"pals":                     verifyPals,
-	"items":                    verifyItems,
-	"techs":                    verifyTechs,
-	"progression":              verifyProgression,
-	"banlist":                  verifyBanlist,
-	"banlist-filtered":         verifyBanlist,
-	"give-items":               verifyGiveItems,
-	"give-pals":                verifyGivePals,
-	"give-paltemplate":         verifyGivePalTemplates,
-	"give-paleggs":             verifyGivePalEggs,
-	"give-progression":         verifyGiveProgression,
-	"learntech":                verifyLearnTech,
-	"forgettech":               verifyForgetTech,
-	"deletebase":               verifyDeleteBase,
-	"summon-pal":               verifySummonPal,
-	"summon-npc":               verifySummonNPC,
-	"ban":                      verifyBan,
-	"ban-with-ip":              verifyBan,
-	"unban":                    verifyUnban,
-	"banip":                    verifyBanIP,
-	"banip-empty":              verifyBanIP,
-	"unbanip":                  verifyUnbanIP,
-	"unbanip-empty":            verifyUnbanIP,
-	"kick":                     verifyKick,
-	"broadcast":                verifyBroadcast,
-	"alert":                    verifyAlert,
-	"reloadconfig":             verifyReloadConfig,
-	"send-player-message":      verifySendPlayerMessage,
-	"send-player-message-bulk": verifySendPlayerMessage,
 }
 
 func resultAs[T any](t *testing.T, result any) *T {
@@ -989,13 +992,29 @@ func verifySendPlayerMessage(t *testing.T, result any) {
 	}
 }
 
-func newContractServer(t *testing.T, endpoint contractEndpoint, status int) *httptest.Server {
+func newContractErrorServer(t *testing.T, endpoint contractEndpoint, status int) *httptest.Server {
 	t.Helper()
 
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assertContractRequestMetadata(t, endpoint, r)
 		assertContractRequestBody(t, endpoint, r)
-		writeContractResponse(t, endpoint, status, w)
+		writeContractError(w, status)
+	}))
+}
+
+func writeContractError(w http.ResponseWriter, status int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, `{"Error":{"Code":"ERROR_CODE","Message":"request failed","Details":{}}}`)
+}
+
+func newContractServer(t *testing.T, endpoint contractEndpoint) *httptest.Server {
+	t.Helper()
+
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assertContractRequestMetadata(t, endpoint, r)
+		assertContractRequestBody(t, endpoint, r)
+		writeContractResponse(t, endpoint, w)
 	}))
 }
 
@@ -1039,15 +1058,10 @@ func assertContractRequestBody(t *testing.T, endpoint contractEndpoint, r *http.
 	assertContractJSON(t, endpoint.name+" request", body, []byte(endpoint.requestBody))
 }
 
-func writeContractResponse(t *testing.T, endpoint contractEndpoint, status int, w http.ResponseWriter) {
+func writeContractResponse(t *testing.T, endpoint contractEndpoint, w http.ResponseWriter) {
 	t.Helper()
 
 	w.Header().Set("Content-Type", "application/json")
-	if status != http.StatusOK {
-		w.WriteHeader(status)
-		_, _ = io.WriteString(w, `{"Error":{"Code":"ERROR_CODE","Message":"request failed","Details":{}}}`)
-		return
-	}
 	if endpoint.responseBody == "" {
 		t.Errorf("%s: missing response fixture", endpoint.name)
 	}
