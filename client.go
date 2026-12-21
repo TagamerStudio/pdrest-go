@@ -12,13 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -44,55 +42,15 @@ const (
 // Option is a configuration function applied to the Client.
 type Option func(*Client)
 
-// RESTClient defines the contract with the PalDefender REST API.
-type RESTClient interface {
-	Close() error
-	GetVersion(ctx context.Context) (*VersionInfo, error)
-	GetGuilds(ctx context.Context) (*GuildsResponse, error)
-	GetGuild(ctx context.Context, guildID string) (*GuildDetail, error)
-	GetPlayers(ctx context.Context) (*PlayersResponse, error)
-	GetPlayer(ctx context.Context, playerIdentifier string) (*PlayerInfo, error)
-	GetPals(ctx context.Context, playerIdentifier string) (*PlayerPalsResponse, error)
-	GetItems(ctx context.Context, playerIdentifier string) (*PlayerItemsResponse, error)
-	GetTechs(ctx context.Context, playerIdentifier string) (*PlayerTechsResponse, error)
-	GetProgression(ctx context.Context, playerIdentifier string) (*PlayerProgressionResponse, error)
-	GiveItems(ctx context.Context, playerIdentifier string, items ...ItemInput) (*GrantResult, error)
-	GiveRecipeMaterials(ctx context.Context, playerIdentifier string, product any, quantity int) (*GrantResult, error)
-	GivePals(ctx context.Context, playerIdentifier string, pals ...PalInput) (*GrantResult, error)
-	GivePalTemplates(ctx context.Context, playerIdentifier string, templates ...string) (*GrantResult, error)
-	GivePalEggs(ctx context.Context, playerIdentifier string, palEggs ...PalEggInput) (*GrantResult, error)
-	GiveProgression(ctx context.Context, playerIdentifier string, request *GiveProgressionRequest, exp, technologyPoints, ancientTechnologyPoints *int, relics map[string]int) (*GrantResult, error)
-	LearnTech(ctx context.Context, playerIdentifier string, technology ...TechnologyInput) (*LearnTechResponse, error)
-	ForgetTech(ctx context.Context, playerIdentifier string, technology ...TechnologyInput) (*ForgetTechResponse, error)
-	DeleteBase(ctx context.Context, baseCampIdentifier string) (*DeleteBaseResponse, error)
-	SummonPal(ctx context.Context, request *SummonPalRequest) (*SummonPalResponse, error)
-	SummonNPC(ctx context.Context, request *SummonNPCRequest) (*SummonNPCResponse, error)
-	Ban(ctx context.Context, playerIdentifier, reason string, ip bool) (*BanResponse, error)
-	Unban(ctx context.Context, userID, reason string) (*UnbanResponse, error)
-	BanIP(ctx context.Context, ip string, request *BanIPRequest) (*BanIPResponse, error)
-	UnbanIP(ctx context.Context, ip string, request *UnbanIPRequest) (*UnbanIPResponse, error)
-	Kick(ctx context.Context, playerIdentifier, reason string) (*KickResponse, error)
-	Broadcast(ctx context.Context, message, sender string) (*BroadcastResponse, error)
-	Alert(ctx context.Context, message string) (*AlertResponse, error)
-	ReloadConfig(ctx context.Context) (*ReloadConfigResponse, error)
-	SendPlayerMessage(ctx context.Context, request *SendPlayerMessageRequest) (*SendPlayerMessageResponse, error)
-	GetBanlist(ctx context.Context, filters map[string]string) (*BanlistResponse, error)
-}
-
-// Compile-time assertion that Client implements RESTClient.
-var _ RESTClient = (*Client)(nil)
-
 // Client is the typed HTTP client for the PalDefender REST API.
 type Client struct {
-	baseURL        string
-	bearerToken    string
-	displayAddress string
-	origin         string
-	timeout        time.Duration
-	timeoutSet     bool
-	httpClient     *http.Client
-	ownClient      bool
-	recipeResolver RecipeResolver
+	baseURL     string
+	bearerToken string
+	origin      string
+	timeout     time.Duration
+	timeoutSet  bool
+	httpClient  *http.Client
+	ownClient   bool
 }
 
 // WithTimeout sets the HTTP timeout of the client.
@@ -103,13 +61,6 @@ func WithTimeout(timeout time.Duration) Option {
 		if c.httpClient != nil {
 			c.httpClient.Timeout = timeout
 		}
-	}
-}
-
-// WithDisplayAddress sets the address displayed in requests.
-func WithDisplayAddress(displayAddress string) Option {
-	return func(c *Client) {
-		c.displayAddress = displayAddress
 	}
 }
 
@@ -128,13 +79,6 @@ func WithOrigin(origin string) Option {
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *Client) {
 		c.httpClient = httpClient
-	}
-}
-
-// WithRecipeResolver injects a recipe resolver for GiveRecipeMaterials.
-func WithRecipeResolver(resolver RecipeResolver) Option {
-	return func(c *Client) {
-		c.recipeResolver = resolver
 	}
 }
 
@@ -157,7 +101,7 @@ func NewClient(baseURL, bearerToken string, opts ...Option) (*Client, error) {
 		return nil, errors.New("bearer token contains invalid characters")
 	}
 
-	normalized, err := normalizeBaseURL(baseURL, defaultPort)
+	normalized, err := normalizeBaseURL(baseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -174,9 +118,6 @@ func NewClient(baseURL, bearerToken string, opts ...Option) (*Client, error) {
 
 	if client.timeoutSet && client.timeout <= 0 {
 		return nil, errors.New("timeout must be a positive duration")
-	}
-	if client.displayAddress != "" && !validHeaderValue(client.displayAddress) {
-		return nil, errors.New("display address contains invalid characters")
 	}
 	if client.origin != "" && !validHeaderValue(client.origin) {
 		return nil, errors.New("origin contains invalid characters")
@@ -224,9 +165,6 @@ func (c *Client) setHeaders(req *http.Request) {
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", c.bearerToken))
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", userAgent)
-	if c.displayAddress != "" {
-		req.Header.Set("DisplayAddress", c.displayAddress)
-	}
 	if c.origin != "" {
 		req.Header.Set("Origin", c.origin)
 	}
@@ -337,7 +275,7 @@ func responseSnippet(body []byte) string {
 
 // GetVersion returns the PalDefender version info.
 func (c *Client) GetVersion(ctx context.Context) (*VersionInfo, error) {
-	var result VersionResponse
+	var result versionResponse
 	if err := c.requestInto(ctx, http.MethodGet, "/version", nil, &result); err != nil {
 		return nil, err
 	}
@@ -359,7 +297,7 @@ func (c *Client) GetGuild(ctx context.Context, guildID string) (*GuildDetail, er
 	if err != nil {
 		return nil, err
 	}
-	var result GuildResponse
+	var result guildResponse
 	if err := c.requestInto(ctx, http.MethodGet, fmt.Sprintf("/guild/%s", part), nil, &result); err != nil {
 		return nil, err
 	}
@@ -381,7 +319,7 @@ func (c *Client) GetPlayer(ctx context.Context, playerIdentifier string) (*Playe
 	if err != nil {
 		return nil, err
 	}
-	var result PlayerResponse
+	var result playerResponse
 	if err := c.requestInto(ctx, http.MethodGet, fmt.Sprintf("/player/%s", part), nil, &result); err != nil {
 		return nil, err
 	}
@@ -441,115 +379,69 @@ func (c *Client) GetProgression(ctx context.Context, playerIdentifier string) (*
 }
 
 // GiveItems grants items to the player identified by playerIdentifier.
-// Duplicate item IDs across the inputs are combined into a single grant of
-// the summed count, keeping the first-seen order.
-func (c *Client) GiveItems(ctx context.Context, playerIdentifier string, items ...ItemInput) (*GrantResult, error) {
-	normalized, err := normalizeItemInputs(items)
-	if err != nil {
+func (c *Client) GiveItems(ctx context.Context, playerIdentifier string, items ...GiveItem) (*GrantResult, error) {
+	if err := validateItems(items); err != nil {
 		return nil, err
 	}
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
 		return nil, err
 	}
-	return c.doPost(ctx, fmt.Sprintf("/give/items/%s", part), map[string]any{"Items": normalized})
-}
-
-// GiveRecipeMaterials grants the materials required to craft product, scaled by quantity.
-func (c *Client) GiveRecipeMaterials(ctx context.Context, playerIdentifier string, product any, quantity int) (*GrantResult, error) {
-	if c.recipeResolver == nil {
-		return nil, errors.New("recipe resolver is not configured")
-	}
-	productID, err := normalizeProductInput(product)
-	if err != nil {
-		return nil, err
-	}
-	if quantity <= 0 {
-		return nil, errors.New("quantity must be a positive integer")
-	}
-	materials, err := c.recipeResolver(productID)
-	if err != nil {
-		return nil, err
-	}
-	itemIDs := make([]string, 0, len(materials))
-	for itemID := range materials {
-		itemIDs = append(itemIDs, itemID)
-	}
-	sort.Strings(itemIDs)
-	items := make([]ItemInput, 0, len(materials))
-	for _, itemID := range itemIDs {
-		count := materials[itemID]
-		if count <= 0 {
-			return nil, fmt.Errorf("recipe material count for %s must be positive", itemID)
-		}
-		if count > math.MaxInt/quantity {
-			return nil, fmt.Errorf("recipe material count for %s exceeds the maximum quantity", itemID)
-		}
-		items = append(items, GiveItem{ItemID: itemID, Count: count * quantity})
-	}
-	return c.GiveItems(ctx, playerIdentifier, items...)
+	return c.doPost(ctx, fmt.Sprintf("/give/items/%s", part), map[string]any{"Items": items})
 }
 
 // GivePals grants pals to the player identified by playerIdentifier.
-func (c *Client) GivePals(ctx context.Context, playerIdentifier string, pals ...PalInput) (*GrantResult, error) {
-	normalized, err := normalizePalInputs(pals)
-	if err != nil {
+func (c *Client) GivePals(ctx context.Context, playerIdentifier string, pals ...GivePal) (*GrantResult, error) {
+	if err := validatePals(pals); err != nil {
 		return nil, err
 	}
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
 		return nil, err
 	}
-	return c.doPost(ctx, fmt.Sprintf("/give/pals/%s", part), map[string]any{"Pals": normalized})
+	return c.doPost(ctx, fmt.Sprintf("/give/pals/%s", part), map[string]any{"Pals": pals})
 }
 
 // GivePalTemplates grants pal templates to the player identified by playerIdentifier.
 func (c *Client) GivePalTemplates(ctx context.Context, playerIdentifier string, templates ...string) (*GrantResult, error) {
-	normalized, err := normalizeStringInputs(templates, "templates")
-	if err != nil {
+	if err := validateTemplates(templates); err != nil {
 		return nil, err
 	}
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
 		return nil, err
 	}
-	return c.doPost(ctx, fmt.Sprintf("/give/paltemplate/%s", part), map[string]any{"PalTemplates": normalized})
+	return c.doPost(ctx, fmt.Sprintf("/give/paltemplate/%s", part), map[string]any{"PalTemplates": templates})
 }
 
 // GivePalEggs grants pal eggs to the player identified by playerIdentifier.
-//
-// In tuple inputs a trailing ".json" value selects the pal template; use a
-// GivePalEgg or map input for template names without the ".json" suffix.
-// A single slice of scalar values is treated as one (egg_id, pal_id, level)
-// tuple; pass GivePalEgg objects or maps to grant multiple eggs.
-func (c *Client) GivePalEggs(ctx context.Context, playerIdentifier string, palEggs ...PalEggInput) (*GrantResult, error) {
-	normalized, err := normalizePalEggInputs(palEggs)
-	if err != nil {
+// Exactly one of PalID or PalTemplate must be set on each egg.
+func (c *Client) GivePalEggs(ctx context.Context, playerIdentifier string, palEggs ...GivePalEgg) (*GrantResult, error) {
+	if err := validatePalEggs(palEggs); err != nil {
 		return nil, err
 	}
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
 		return nil, err
 	}
-	return c.doPost(ctx, fmt.Sprintf("/give/paleggs/%s", part), map[string]any{"PalEggs": normalized})
+	return c.doPost(ctx, fmt.Sprintf("/give/paleggs/%s", part), map[string]any{"PalEggs": palEggs})
 }
 
 // GiveProgression grants progression (exp, relics, and tech points) to a player.
-func (c *Client) GiveProgression(ctx context.Context, playerIdentifier string, request *GiveProgressionRequest, exp, technologyPoints, ancientTechnologyPoints *int, relics map[string]int) (*GrantResult, error) {
-	payload, err := normalizeProgressionRequest(request, exp, technologyPoints, ancientTechnologyPoints, relics)
-	if err != nil {
+func (c *Client) GiveProgression(ctx context.Context, playerIdentifier string, request GiveProgressionRequest) (*GrantResult, error) {
+	if err := validateProgressionRequest(request); err != nil {
 		return nil, err
 	}
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
 		return nil, err
 	}
-	return c.doPost(ctx, fmt.Sprintf("/give/progression/%s", part), payload)
+	return c.doPost(ctx, fmt.Sprintf("/give/progression/%s", part), request)
 }
 
 // LearnTech unlocks technologies for the player identified by playerIdentifier.
-func (c *Client) LearnTech(ctx context.Context, playerIdentifier string, technology ...TechnologyInput) (*LearnTechResponse, error) {
-	payload, err := normalizeTechnologyInputs(technology)
+func (c *Client) LearnTech(ctx context.Context, playerIdentifier string, technology ...string) (*LearnTechResponse, error) {
+	payload, err := technologyPayload(technology)
 	if err != nil {
 		return nil, err
 	}
@@ -565,8 +457,8 @@ func (c *Client) LearnTech(ctx context.Context, playerIdentifier string, technol
 }
 
 // ForgetTech removes technologies from the player identified by playerIdentifier.
-func (c *Client) ForgetTech(ctx context.Context, playerIdentifier string, technology ...TechnologyInput) (*ForgetTechResponse, error) {
-	payload, err := normalizeTechnologyInputs(technology)
+func (c *Client) ForgetTech(ctx context.Context, playerIdentifier string, technology ...string) (*ForgetTechResponse, error) {
+	payload, err := technologyPayload(technology)
 	if err != nil {
 		return nil, err
 	}
@@ -711,13 +603,13 @@ func (c *Client) Kick(ctx context.Context, playerIdentifier, reason string) (*Ki
 	return &result, nil
 }
 
-// Broadcast sends a message to the server chat with the given sender.
-func (c *Client) Broadcast(ctx context.Context, message, sender string) (*BroadcastResponse, error) {
+// Broadcast sends a message to the server chat.
+func (c *Client) Broadcast(ctx context.Context, message string) (*BroadcastResponse, error) {
 	var result BroadcastResponse
 	if strings.TrimSpace(message) == "" {
 		return nil, errors.New("message is required")
 	}
-	payload := BroadcastRequest{Message: message, Sender: sender}
+	payload := BroadcastRequest{Message: message}
 	if err := c.requestInto(ctx, http.MethodPost, "/Broadcast", payload, &result); err != nil {
 		return nil, err
 	}
@@ -782,20 +674,6 @@ func (c *Client) SendPlayerMessage(ctx context.Context, request *SendPlayerMessa
 	return &result, nil
 }
 
-// banlistFilters are the query filter names supported by the ban list endpoint.
-var banlistFilters = map[string]struct{}{
-	"active":     {},
-	"entryType":  {},
-	"userId":     {},
-	"ip":         {},
-	"userIP":     {},
-	"issuerType": {},
-	"issuerName": {},
-	"issuerIP":   {},
-	"reason":     {},
-	"q":          {},
-}
-
 // baseCampIDPattern matches the GUID format required for base camp identifiers.
 var baseCampIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
@@ -803,17 +681,11 @@ var baseCampIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a
 func (c *Client) GetBanlist(ctx context.Context, filters map[string]string) (*BanlistResponse, error) {
 	path := "/banlist"
 	if len(filters) > 0 {
-		values := url.Values{}
+		values := make(url.Values, len(filters))
 		for key, value := range filters {
-			if _, ok := banlistFilters[key]; !ok {
-				return nil, fmt.Errorf("unsupported banlist filter %q", key)
-			}
-			if key == "active" && value != "true" && value != "false" && value != "1" {
-				return nil, fmt.Errorf("invalid banlist active value %q (want true, false, or 1)", value)
-			}
 			values.Set(key, value)
 		}
-		path = fmt.Sprintf("%s?%s", path, values.Encode())
+		path += "?" + values.Encode()
 	}
 	var result BanlistResponse
 	if err := c.requestInto(ctx, http.MethodGet, path, nil, &result); err != nil {
@@ -847,7 +719,7 @@ func (c *Client) pathPart(label, value string) (string, error) {
 // percent-escaped zone delimiter in the result. Paths, query strings, fragments
 // and userinfo are rejected because the client always targets the /v1/pdapi
 // endpoints directly. Hosts must be valid IP addresses or DNS hostnames.
-func normalizeBaseURL(raw, defaultPort string) (string, error) {
+func normalizeBaseURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "", errors.New("base URL is required")
@@ -889,7 +761,7 @@ func normalizeBaseURL(raw, defaultPort string) (string, error) {
 
 	port := u.Port()
 	if port == "" {
-		port = defaultPortForScheme(u.Scheme, defaultPort)
+		port = defaultPortForScheme(u.Scheme)
 	} else if port, err = validatePort(port); err != nil {
 		return "", fmt.Errorf("%w in base URL", err)
 	}
@@ -902,12 +774,12 @@ func normalizeBaseURL(raw, defaultPort string) (string, error) {
 }
 
 // defaultPortForScheme returns the port to use when the URL has no port:
-// 443 for https, otherwise the given fallback (the REST API default port).
-func defaultPortForScheme(scheme, fallback string) string {
+// 443 for https, otherwise the REST API default port.
+func defaultPortForScheme(scheme string) string {
 	if scheme == "https" {
 		return "443"
 	}
-	return fallback
+	return defaultPort
 }
 
 // validHostname reports whether host is a valid IP address or DNS hostname.

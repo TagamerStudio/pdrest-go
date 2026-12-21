@@ -51,25 +51,16 @@ hostnames.
 
 ### Options
 
-| Option                  | Description                                                        |
-|-------------------------|--------------------------------------------------------------------|
-| `WithTimeout(d)`        | HTTP client timeout (default: 30s)                                 |
-| `WithDisplayAddress(a)` | Address reported in requests                                       |
-| `WithOrigin(o)`         | HTTP `Origin` header sent with requests                             |
-| `WithHTTPClient(c)`     | Inject a custom `http.Client` (its `Timeout` is preserved; `Close` becomes a no-op) |
-| `WithRecipeResolver(r)` | Recipe resolver for `GiveRecipeMaterials`                          |
+| Option              | Description                                                        |
+|---------------------|--------------------------------------------------------------------|
+| `WithTimeout(d)`    | HTTP client timeout (default: 30s)                                 |
+| `WithOrigin(o)`     | HTTP `Origin` header sent with requests                             |
+| `WithHTTPClient(c)` | Inject a custom `http.Client` (its `Timeout` is preserved; `Close` becomes a no-op) |
 
 The internally created HTTP client never follows redirects (3xx responses
 surface as `*APIError`) and ignores environment proxies (`HTTP_PROXY` /
 `HTTPS_PROXY`); a client injected via `WithHTTPClient` keeps its own redirect
 and proxy policy.
-
-> Note: `WithDisplayAddress` and the `Sender` field on `Broadcast` /
-> `SendPlayerMessage` are client-side extensions not present in the official
-> PalDefender REST API documentation; they are only sent when configured.
-> They are intended to attribute actions to an issuer (for example in
-> banlist records), but server support is not guaranteed by the
-> documentation.
 
 ## Response models
 
@@ -85,15 +76,24 @@ Two payloads need special attention:
 Guild camp pals expose `GuildCampPal.PhysicalHealth`, whose JSON key follows
 the official documentation spelling `phisical_health`.
 
-`GivePalEggs` accepts tuple inputs: a single slice of scalar values (for
-example `[]any{"PalEgg_Fire_01", "Foxparks", 12}`) is interpreted as one
-`(egg_id, pal_id_or_template, level)` tuple; pass `GivePalEgg` objects or maps
-to grant multiple eggs.
+Grant methods accept concrete types and send payloads as provided. With
+`ctx` and `playerID` already defined:
 
-When granting items, repeated item IDs across the inputs are combined into a
-single grant entry of the summed count (keeping the first-seen order), so
-`GiveItems(ctx, id, "Money", []any{"Money", 2})` sends one `Money` grant of
-`3`.
+```go
+_, err = client.GiveItems(ctx, playerID,
+    pdrest.GiveItem{ItemID: "Money", Count: 500},
+    pdrest.GiveItem{ItemID: "Wood", Count: 100},
+)
+_, err = client.GivePals(ctx, playerID, pdrest.GivePal{PalID: "Foxparks", Level: 12})
+_, err = client.GivePalEggs(ctx, playerID, pdrest.GivePalEgg{
+    EggID: "PalEgg_Fire_01", PalID: "Foxparks", Level: 12,
+})
+_, err = client.GiveProgression(ctx, playerID, pdrest.GiveProgressionRequest{EXP: 1000})
+```
+
+`GivePalEgg` requires exactly one of `PalID` or `PalTemplate`.
+`GivePalTemplates`, `LearnTech` and `ForgetTech` accept strings; the `"All"`
+technology token is only valid when passed alone.
 
 `SummonPal` and `SummonNPC` spawn entities at fixed map coordinates. For
 `SummonPal` exactly one of `PalID` or `PalTemplate` must be provided;
@@ -118,8 +118,7 @@ instead of being followed.
 ## Platform support
 
 The client targets 64-bit platforms, matching the Windows-based dedicated
-servers that PalDefender supports. Counts are stored as `int`, and `int64`
-inputs are converted directly without a range check. The 100% coverage
+servers that PalDefender supports. Counts are stored as `int`. The coverage
 gate in `make check` runs on the native architecture.
 
 ## Development
@@ -128,13 +127,14 @@ gate in `make check` runs on the native architecture.
 make check
 # or, without Make:
 go test -count=1 -race ./...
-go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --config .golangci.yml --timeout 5m ./...
+go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run --config .golangci.yml --timeout 5m ./...
 ```
 
 `contract_test.go` verifies the documented request and response shapes using
 fixtures under `testdata/contract/2026-09-17/`, pinned to the PalDefender wiki
-revision `67883072` (2026-09-17). The fuzz targets in `fuzz_test.go` can be
-run with `make fuzz FUZZ_TARGET=FuzzNormalizeBaseURL`.
+revision `67883072` (2026-09-17). The fuzz targets in `fuzz_test.go` cover base
+URL normalization and the two custom response decoders; run one with
+`make fuzz FUZZ_TARGET=FuzzNormalizeBaseURL`.
 
 ## License
 

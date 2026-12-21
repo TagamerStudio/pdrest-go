@@ -1,11 +1,8 @@
 package pdrest
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/url"
 	"testing"
-	"unicode/utf8"
 )
 
 func FuzzNormalizeBaseURL(f *testing.F) {
@@ -24,7 +21,7 @@ func FuzzNormalizeBaseURL(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, raw string) {
-		normalized, err := normalizeBaseURL(raw, defaultPort)
+		normalized, err := normalizeBaseURL(raw)
 		if err != nil {
 			return
 		}
@@ -99,81 +96,6 @@ func FuzzForgottenTechsUnmarshalJSON(f *testing.F) {
 		}
 		if forgotten.All && len(forgotten.IDs) != 0 {
 			t.Fatalf("accepted All with explicit IDs: %+v", forgotten)
-		}
-	})
-}
-
-func FuzzNormalizeItemInputs(f *testing.F) {
-	for _, seed := range []string{
-		`"Money"`,
-		`[[ "Money", 2 ]]`,
-		`[{"ItemID":"Money","Count":1}]`,
-		`[{"item_id":"Money","count":0}]`,
-		`[{"item_id":"Money","count":2},{"item_id":"Money","count":3}]`,
-		`[["Money","Wood"]]`,
-		`[[]]`,
-	} {
-		f.Add(seed)
-	}
-
-	f.Fuzz(func(t *testing.T, raw string) {
-		var parsed any
-		if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
-			return
-		}
-		values, ok := parsed.([]any)
-		if !ok {
-			return
-		}
-		inputs := make([]ItemInput, 0, len(values))
-		for _, value := range values {
-			inputs = append(inputs, value)
-		}
-		normalized, err := normalizeItemInputs(inputs)
-		if err != nil {
-			return
-		}
-		assertNormalizedItemGrants(t, normalized)
-	})
-}
-
-func assertNormalizedItemGrants(t *testing.T, grants []GiveItem) {
-	t.Helper()
-
-	if len(grants) == 0 {
-		t.Fatal("successful normalization returned no items")
-	}
-	seen := make(map[string]bool, len(grants))
-	for _, item := range grants {
-		if item.ItemID == "" || item.Count <= 0 {
-			t.Fatalf("accepted invalid item grant: %+v", item)
-		}
-		if seen[item.ItemID] {
-			t.Fatalf("accepted duplicate item grant for %q", item.ItemID)
-		}
-		seen[item.ItemID] = true
-	}
-}
-
-func FuzzResponseSnippet(f *testing.F) {
-	for _, seed := range [][]byte{
-		nil,
-		[]byte("short"),
-		bytes.Repeat([]byte("a"), 2048),
-		[]byte("truncated \xc3\xa9"),
-		{0xff, 0xfe, 0xfd},
-	} {
-		f.Add(seed)
-	}
-
-	f.Fuzz(func(t *testing.T, data []byte) {
-		snippet := responseSnippet(data)
-		const maxSnippetLen = 1024 + len("...")
-		if len(snippet) > maxSnippetLen {
-			t.Fatalf("snippet exceeds the documented limit: %d", len(snippet))
-		}
-		if !utf8.ValidString(snippet) {
-			t.Fatalf("snippet is not valid UTF-8: %q", snippet)
 		}
 	})
 }

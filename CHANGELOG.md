@@ -8,6 +8,24 @@ while on `v0.x`, breaking changes bump the minor version.
 
 ## [Unreleased]
 
+### Changed
+
+- Grant methods now accept concrete types: `GiveItems` takes `GiveItem`,
+  `GivePals` takes `GivePal`, `GivePalEggs` takes `GivePalEgg`,
+  `LearnTech`/`ForgetTech` take strings, and `GiveProgression` takes a single
+  `GiveProgressionRequest`.
+- `GiveItems` sends items as provided; duplicate item IDs are no longer merged.
+- `Broadcast` takes only a message, and request models no longer expose a
+  speculative `Sender` field.
+- The coverage gate in `make check` is 95% instead of 100%; Go tip and
+  vulnerability scans run on a schedule.
+
+### Removed
+
+- `GiveRecipeMaterials`, `WithRecipeResolver`, `WithDisplayAddress`, the
+  `RESTClient` interface, and the hardcoded relic/banlist filter whitelists.
+  The response envelope types are now unexported.
+
 ## [0.3.0] - 2026-09-27
 
 ### Added

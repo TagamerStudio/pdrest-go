@@ -13,9 +13,11 @@ Typed Go client for the PalDefender REST API.
   code — keep the module standalone with no external dependencies.
 - PalDefender REST status enrichment is deferred: keep `APIError`
   structured (StatusCode/Method/Path/ResponseBody); consumers sanitize.
-- **64-bit target:** `int64` inputs are converted to `int` without a range
-  check. Do not reintroduce an int64 range guard in `asInt`; the coverage
-  gate in `make check` runs on the native architecture.
+- **Typed inputs:** grant methods accept concrete types (`GiveItem`,
+  `GivePal`, `GivePalEgg`, `GiveProgressionRequest`); keep request models
+  typed instead of reintroducing `any`-based input normalization.
+- **64-bit target:** counts are stored as `int`; the coverage gate in
+  `make check` runs on the native architecture.
 
 ## Coding conventions
 
