@@ -906,6 +906,33 @@ func TestNewClient_RejectsInvalidBaseURLs(t *testing.T) {
 	}
 }
 
+func TestNewClient_BaseURLErrorsDoNotLeakSecrets(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		wantMsg string
+	}{
+		{"invalid escape", "http://user:secret@host:17993/%zz", "invalid URL escape"},
+		{"invalid port", "http://user:secret@host:abc", "invalid port"},
+		{"userinfo", "http://user:secret@host:17993", "userinfo"},
+		{"query token", "http://host:17993?token=secret", "query string"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewClient(tt.raw, "token123")
+			if err == nil {
+				t.Fatalf("expected error for %q", tt.raw)
+			}
+			if strings.Contains(err.Error(), "secret") {
+				t.Fatalf("error leaks secret for %q: %v", tt.raw, err)
+			}
+			if !strings.Contains(err.Error(), tt.wantMsg) {
+				t.Fatalf("error %q does not mention %q", err, tt.wantMsg)
+			}
+		})
+	}
+}
+
 func TestClient_WithOriginSendsHeader(t *testing.T) {
 	handler := http.NewServeMux()
 	handler.HandleFunc("/v1/pdapi/version", func(w http.ResponseWriter, r *http.Request) {

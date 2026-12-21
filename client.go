@@ -763,29 +763,31 @@ func normalizeBaseURL(raw string) (string, error) {
 
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", fmt.Errorf("invalid base URL %q: %w", redactUserinfo(raw), err)
+		// url.Parse wraps the cause in *url.Error, whose message echoes the
+		// raw input, including any credentials.
+		return "", fmt.Errorf("invalid base URL: %w", errors.Unwrap(err))
 	}
 
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return "", fmt.Errorf("unsupported scheme %q in base URL", u.Scheme)
 	}
 	if u.User != nil {
-		return "", fmt.Errorf("base URL must not contain userinfo: %q", redactUserinfo(raw))
+		return "", errors.New("base URL must not contain userinfo")
 	}
 
 	if u.Path != "" && u.Path != "/" {
-		return "", fmt.Errorf("base URL must not contain a path: %q", raw)
+		return "", errors.New("base URL must not contain a path")
 	}
 	if u.RawQuery != "" || u.ForceQuery {
-		return "", fmt.Errorf("base URL must not contain a query string: %q", raw)
+		return "", errors.New("base URL must not contain a query string")
 	}
 	if u.Fragment != "" {
-		return "", fmt.Errorf("base URL must not contain a fragment: %q", raw)
+		return "", errors.New("base URL must not contain a fragment")
 	}
 
 	host := u.Hostname()
 	if host == "" {
-		return "", fmt.Errorf("base URL missing host: %q", raw)
+		return "", errors.New("base URL missing host")
 	}
 	if !validHostname(host) {
 		return "", fmt.Errorf("invalid hostname %q in base URL", host)
@@ -876,20 +878,6 @@ func validHeaderValue(value string) bool {
 		}
 	}
 	return true
-}
-
-// redactUserinfo masks credentials in raw so error messages referencing the
-// URL do not leak the password into logs.
-func redactUserinfo(raw string) string {
-	schemeEnd := strings.Index(raw, "://")
-	if schemeEnd < 0 {
-		return raw
-	}
-	at := strings.LastIndexByte(raw[schemeEnd+3:], '@')
-	if at < 0 {
-		return raw
-	}
-	return raw[:schemeEnd+3] + "xxxxx" + raw[schemeEnd+3+at:]
 }
 
 // validatePort checks that port is a number within the valid TCP range and

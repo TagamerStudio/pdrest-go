@@ -8,6 +8,12 @@ while on `v0.x`, breaking changes bump the minor version.
 
 ## [Unreleased]
 
+### Fixed
+
+- `NewClient` base URL validation errors no longer echo the raw base URL or
+  userinfo/query secrets; malformed URLs report only the underlying parse
+  error.
+
 ## [0.4.1] - 2026-12-21
 
 ### Changed
