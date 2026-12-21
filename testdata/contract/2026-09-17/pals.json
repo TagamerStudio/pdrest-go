@@ -29,12 +29,12 @@
         "SAN": 90,
         "Support": 0,
         "CraftSpeed": 100,
-        "PalSouls": {"Health": 0, "Attack": 0, "Defense": 0, "CraftSpeed": 0},
-        "IVs": {"Health": 50, "AttackMelee": 50, "AttackShot": 50, "Defense": 50},
+        "PalSouls": {"Health": 1, "Attack": 2, "Defense": 3, "CraftSpeed": 4},
+        "IVs": {"Health": 0.5, "AttackMelee": 0.4, "AttackShot": 0.3, "Defense": 0.2},
         "ActiveSkills": ["Skill_1"],
         "LearntSkills": ["Skill_1", "Skill_2"],
         "Passives": [],
-        "ExtraWorkSuitabilities": {},
+        "ExtraWorkSuitabilities": {"Transporting": 3},
         "DisableWorkPreferences": [],
         "team_slot_index": 0
       }
@@ -47,7 +47,9 @@
         "world_pos": {"x": 230.5, "y": -486.25, "z": 4097.0},
         "map_pos": {"x": 115.25, "y": -243.125, "z": 0},
         "state": "Normal",
-        "pals": {}
+        "pals": {
+          "worker-1": {"PalID": "Foxparks", "Level": 12, "base_camp_slot_index": 2}
+        }
       }
     ]
   }
