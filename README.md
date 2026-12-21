@@ -8,7 +8,8 @@
 Typed Go client for the
 [PalDefender](https://ultimeit.github.io/PalDefender/) REST API
 (`/v1/pdapi`): version, guilds, players, pals, items, techs, progression,
-bans, kicks, broadcasts, alerts, item/pal grants and Pal/NPC summons.
+bans and IP bans, kicks, broadcasts, alerts, player messages, item/pal grants,
+Pal/NPC summons, base camp deletion and configuration reloads.
 
 PalDefender is a server-side validation plugin for Palworld dedicated
 servers on Windows and, since v1.9.4, Linux x86-64 (the Windows server build
