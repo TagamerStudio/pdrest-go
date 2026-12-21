@@ -29,6 +29,8 @@ while on `v0.x`, breaking changes bump the minor version.
 - Contract test handlers now report request body mismatches with `t.Errorf`
   instead of calling `t.Fatalf` from server goroutines.
 - Base URL validation now rejects empty fragments (for example `http://host#`).
+- Non-JSON error response bodies are now sanitized to valid UTF-8, replacing
+  invalid byte sequences with U+FFFD.
 
 ## [0.4.1] - 2026-12-21
 

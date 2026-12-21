@@ -135,12 +135,13 @@ HTTP errors are returned as `*APIError` with `StatusCode`, `Method`, `Path`
 with a non-empty `Error.Code` (`{"Error": {"Code": "...", "Message": "...",
 "Details": {}}}`) is received, it is additionally exposed through the typed
 `Envelope *ErrorEnvelope` field; other bodies leave it nil and remain
-available via `ResponseBody`. Error bodies are capped at 64 KiB, so bodies
-larger than 64 KiB are truncated and `Envelope` can be nil even when the body
-follows the envelope shape. Successful response bodies are capped at 10 MiB;
-larger responses fail with an error and the limit is not configurable. The
-internally created HTTP client does not follow redirects, so 3xx responses
-surface as `*APIError`.
+available via `ResponseBody`. Non-JSON error bodies are sanitized to valid
+UTF-8, replacing invalid byte sequences with U+FFFD. Error bodies are capped
+at 64 KiB, so bodies larger than 64 KiB are truncated and `Envelope` can be
+nil even when the body follows the envelope shape. Successful response bodies
+are capped at 10 MiB; larger responses fail with an error and the limit is not
+configurable. The internally created HTTP client does not follow redirects,
+so 3xx responses surface as `*APIError`.
 
 ## Platform support
 
