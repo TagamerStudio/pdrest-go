@@ -8,6 +8,8 @@ while on `v0.x`, breaking changes bump the minor version.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 ### Changed
 
 - Grant methods now accept concrete types: `GiveItems` takes `GiveItem`,
