@@ -1,0 +1,43 @@
+name: Security
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: Gitleaks secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install Gitleaks OSS
+        env:
+          GITLEAKS_VERSION: v8.30.1
+        run: |
+          asset="gitleaks_${GITLEAKS_VERSION#v}_linux_x64.tar.gz"
+          archive="$RUNNER_TEMP/$asset"
+          checksums="$RUNNER_TEMP/gitleaks_checksums.txt"
+          curl --fail --silent --show-error --location \
+            --output "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/${GITLEAKS_VERSION}/$asset"
+          curl --fail --silent --show-error --location \
+            --output "$checksums" \
+            "https://github.com/gitleaks/gitleaks/releases/download/${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION#v}_checksums.txt"
+          grep -F "  $asset" "$checksums" > /dev/null
+          (cd "$RUNNER_TEMP" && sha256sum --ignore-missing --check "$checksums")
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Run gitleaks over the full history
+        run: gitleaks git --log-opts="--all" --config .gitleaks.toml --redact --verbose --exit-code 1
