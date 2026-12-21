@@ -539,9 +539,10 @@ func (c *Client) SummonNPC(ctx context.Context, request *SummonNPCRequest) (*Sum
 	return &result, nil
 }
 
-// Ban bans the player or IP identified by playerIdentifier; ip selects between
-// the two. playerIdentifier may be a UserId or PlayerUID. An empty reason is
-// omitted from the request body.
+// Ban bans the user identified by playerIdentifier, which may be a UserId or
+// PlayerUID. When ip is true, the player's resolved IP address is banned as
+// well; use BanIP to ban an IP directly. An empty reason is omitted from the
+// request body.
 func (c *Client) Ban(ctx context.Context, playerIdentifier, reason string, ip bool) (*BanResponse, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
