@@ -618,6 +618,22 @@ func TestClient_PathPartTrimsWhitespace(t *testing.T) {
 	}
 }
 
+func TestClient_PathPartEscapesSpecialCharacters(t *testing.T) {
+	client, err := NewClient("127.0.0.1", "token123")
+	if err != nil {
+		t.Fatalf("failed to create client: %v", err)
+	}
+
+	got, err := client.pathPart("identifier", "a/b?c#d%e f")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	const want = "a%2Fb%3Fc%23d%25e%20f"
+	if got != want {
+		t.Fatalf("unexpected path part: got %q want %q", got, want)
+	}
+}
+
 func TestForgottenTechs_UnmarshalJSON(t *testing.T) {
 	var response ForgetTechResponse
 
