@@ -61,7 +61,8 @@ The following are out of scope:
   proxy.
 - Surrounding whitespace is trimmed from the token; the remaining value is sent
   as provided. Avoid embedding credentials or other secrets in the base URL.
-- Treat `APIError.ResponseBody` as diagnostic data and avoid logging it if it
-  may contain sensitive information.
+- Treat `APIError.ResponseBody`, `APIError.Path` (which includes any query
+  string) and other error details, including transport errors, as diagnostic
+  data; avoid logging them if they may contain sensitive information.
 - When injecting an HTTP client with `WithHTTPClient`, configure its timeout,
   redirect, proxy and TLS policies safely.

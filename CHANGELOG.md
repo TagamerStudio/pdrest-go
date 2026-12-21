@@ -18,6 +18,8 @@ while on `v0.x`, breaking changes bump the minor version.
   `http`.
 - Clarified that `APIError.Path` includes the query string and that `SummonNPC`
   requires a non-blank `NPCID`.
+- Documented that `APIError.Path` and transport errors can include query
+  strings and should be treated as diagnostic data.
 
 ### Fixed
 
