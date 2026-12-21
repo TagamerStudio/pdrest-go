@@ -10,11 +10,13 @@ while on `v0.x`, breaking changes bump the minor version.
 
 ### Changed
 
-- Clarified that redirects are not followed only by the internally created
-  HTTP client, and that `APIError.Envelope` requires a non-empty `Error.Code`.
+- Clarified that only the internally created HTTP client does not follow
+  redirects, and that `APIError.Envelope` requires a non-empty `Error.Code`.
 - Clarified `Ban`, technology, and Pal template behavior, documented
   `APIError.Error`, and noted that an omitted base URL scheme defaults to
   `http`.
+- Clarified that `APIError.Path` includes the query string and that `SummonNPC`
+  requires `NPCID`.
 
 ### Fixed
 
