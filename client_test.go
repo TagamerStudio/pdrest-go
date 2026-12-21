@@ -230,6 +230,34 @@ func TestNewClient_InternalTransportIgnoresProxy(t *testing.T) {
 	}
 }
 
+func TestNewClient_DoesNotMutateDefaultTransport(t *testing.T) {
+	defaultTransport, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		t.Fatalf("expected *http.Transport default, got %T", http.DefaultTransport)
+	}
+	hadProxy := defaultTransport.Proxy != nil
+	maxIdleConnsPerHost := defaultTransport.MaxIdleConnsPerHost
+
+	client, err := NewClient("127.0.0.1", "token123")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	transport, ok := client.httpClient.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("expected *http.Transport, got %T", client.httpClient.Transport)
+	}
+	if transport == defaultTransport {
+		t.Fatal("expected internal client to clone the default transport")
+	}
+	if (defaultTransport.Proxy != nil) != hadProxy {
+		t.Fatal("NewClient mutated http.DefaultTransport proxy policy")
+	}
+	if defaultTransport.MaxIdleConnsPerHost != maxIdleConnsPerHost {
+		t.Fatalf("NewClient mutated http.DefaultTransport MaxIdleConnsPerHost: got %d want %d",
+			defaultTransport.MaxIdleConnsPerHost, maxIdleConnsPerHost)
+	}
+}
+
 func TestNewClient_PreservesInjectedTransportProxyPolicy(t *testing.T) {
 	transport := &http.Transport{Proxy: http.ProxyFromEnvironment}
 	injected := &http.Client{Transport: transport}
