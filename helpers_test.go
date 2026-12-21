@@ -178,6 +178,7 @@ func TestNormalizeBaseURL(t *testing.T) {
 		{"query", "http://host:17993?x=1", "", true},
 		{"force query", "http://host:17993?", "", true},
 		{"fragment", "http://host:17993#frag", "", true},
+		{"empty fragment", "http://host:17993#", "", true},
 		{"missing host", "http://:17993", "", true},
 		{"invalid hostname", "http://exa_mple.com", "", true},
 		{"hostname starting dash", "http://-example.com", "", true},

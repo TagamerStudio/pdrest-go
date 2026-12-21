@@ -783,7 +783,7 @@ func normalizeBaseURL(raw string) (string, error) {
 	if u.RawQuery != "" || u.ForceQuery {
 		return "", errors.New("base URL must not contain a query string")
 	}
-	if u.Fragment != "" {
+	if strings.Contains(raw, "#") {
 		return "", errors.New("base URL must not contain a fragment")
 	}
 
