@@ -228,7 +228,7 @@ func errorFromResponse(method, path string, bodyBytes []byte, statusCode int) er
 	var payload any
 	if len(bodyBytes) > 0 {
 		if err := json.Unmarshal(bodyBytes, &payload); err != nil {
-			payload = strings.TrimSpace(string(bodyBytes))
+			payload = strings.ToValidUTF8(strings.TrimSpace(string(bodyBytes)), "\uFFFD")
 		}
 	}
 	apiErr := &APIError{

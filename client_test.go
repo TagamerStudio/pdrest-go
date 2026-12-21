@@ -469,6 +469,40 @@ func TestClient_ErrorResponseBodyTruncated(t *testing.T) {
 	}
 }
 
+func TestClient_ErrorResponseBodyTruncatedUTF8(t *testing.T) {
+	body := strings.Repeat("€", maxErrorBodyBytes/3+1)
+	handler := http.NewServeMux()
+	handler.HandleFunc("/v1/pdapi/version", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = io.WriteString(w, body)
+	})
+
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+
+	client := newTestClient(t, srv.URL)
+
+	_, err := client.GetVersion(testCtx)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *APIError, got %T: %v", err, err)
+	}
+	if apiErr.Envelope != nil {
+		t.Fatalf("expected nil envelope for truncated error body, got %+v", apiErr.Envelope)
+	}
+	got, ok := apiErr.ResponseBody.(string)
+	if !ok {
+		t.Fatalf("expected string body, got %T", apiErr.ResponseBody)
+	}
+	want := strings.Repeat("€", maxErrorBodyBytes/3) + "\uFFFD"
+	if got != want {
+		t.Fatalf("unexpected truncated body: got len %d, want len %d", len(got), len(want))
+	}
+	if !utf8.ValidString(got) || !utf8.ValidString(apiErr.Error()) {
+		t.Fatal("expected valid UTF-8 in error body and message")
+	}
+}
+
 func TestGuildStorage_UnknownNonObjectKeyIgnored(t *testing.T) {
 	var storage GuildStorage
 	data := []byte(`{"container_id": "cont-1", "current": 1, "max": 100, "available": true, "0": {"item_id": "Money", "count": 5}}`)
@@ -981,6 +1015,27 @@ func TestErrorFromResponse_EmptyEnvelopeCode(t *testing.T) {
 	body, ok := apiErr.ResponseBody.(map[string]any)
 	if !ok || body["Error"] == nil {
 		t.Fatalf("unexpected error body: %+v", apiErr.ResponseBody)
+	}
+}
+
+func TestErrorFromResponse_InvalidUTF8Body(t *testing.T) {
+	err := errorFromResponse(http.MethodGet, "/version", []byte{0xff, 'b', 'a', 'd'}, http.StatusBadRequest)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *APIError, got %T", err)
+	}
+	if apiErr.Envelope != nil {
+		t.Fatalf("expected nil envelope for invalid UTF-8 body, got %+v", apiErr.Envelope)
+	}
+	body, ok := apiErr.ResponseBody.(string)
+	if !ok {
+		t.Fatalf("expected string body, got %T", apiErr.ResponseBody)
+	}
+	if body != "\uFFFDbad" {
+		t.Fatalf("unexpected sanitized body: %q", body)
+	}
+	if !utf8.ValidString(body) || !utf8.ValidString(apiErr.Error()) {
+		t.Fatal("expected valid UTF-8 in error body and message")
 	}
 }
 
