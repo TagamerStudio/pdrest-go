@@ -8,7 +8,8 @@
 Typed Go client for the
 [PalDefender](https://ultimeit.github.io/PalDefender/) REST API
 (`/v1/pdapi`): version, guilds, players, pals, items, techs, progression,
-bans, kicks, broadcasts, alerts, item/pal grants and Pal/NPC summons.
+bans and IP bans, kicks, broadcasts, alerts, player messages, item/pal grants,
+Pal/NPC summons, base camp deletion and configuration reloads.
 
 PalDefender is a server-side validation plugin for Palworld dedicated
 servers on Windows and, since v1.9.4, Linux x86-64 (the Windows server build
@@ -24,6 +25,20 @@ use the split reward endpoints (`GiveItems`, `GivePals`, `GivePalTemplates`,
 ```bash
 go get github.com/TagamerStudio/pdrest-go
 ```
+
+## Server setup
+
+Enable the REST API by setting `"Enabled": true` in
+`Win64/PalDefender/RESTAPI/RESTConfig.json`, then restart the server. The API
+listens on port `17993` by default.
+
+Token files live in `Win64/PalDefender/RESTAPI/Tokens/` (one per person or
+service). Each token grants permissions such as `REST.*` or a narrower
+permission like `REST.Players.Read`; a valid token without the required
+permission receives `403` with code `MISSING_PERMISSION`. See
+[Authentication & Setup](https://ultimeit.github.io/PalDefender/RESTAPI/authentication/)
+and the [Endpoints](https://ultimeit.github.io/PalDefender/RESTAPI/Endpoints/)
+documentation for details.
 
 ## Usage
 
@@ -56,12 +71,13 @@ hostnames.
 |---------------------|--------------------------------------------------------------------|
 | `WithTimeout(d)`    | HTTP client timeout (default: 30s)                                 |
 | `WithOrigin(o)`     | HTTP `Origin` header sent with requests                             |
-| `WithHTTPClient(c)` | Inject a custom `http.Client` (its `Timeout` is preserved; `Close` becomes a no-op) |
+| `WithHTTPClient(c)` | Inject a custom `http.Client` (`Timeout` is preserved unless `WithTimeout` is set; `Close` becomes a no-op) |
 
 The internally created HTTP client never follows redirects (3xx responses
 surface as `*APIError`) and ignores environment proxies (`HTTP_PROXY` /
 `HTTPS_PROXY`); a client injected via `WithHTTPClient` keeps its own redirect
-and proxy policy.
+and proxy policy. A zero `Timeout` on an injected client disables the default
+request timeout unless `WithTimeout` is also set.
 
 ## Response models
 
@@ -124,8 +140,7 @@ instead of being followed.
 The client targets 64-bit platforms. PalDefender supports Windows x64 and,
 since v1.9.4, native Linux x86-64; the Windows build also runs under
 Wine/Proton. ARM64 Linux servers are not supported by PalDefender. Counts are
-stored as `int`, and the coverage gate in `make check` runs on the native
-architecture.
+stored as `int` on the 64-bit platforms targeted by the client.
 
 ## Development
 

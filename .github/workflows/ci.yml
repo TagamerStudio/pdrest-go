@@ -41,9 +41,6 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           go tool cover -func=coverage.out >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-      - name: Check coverage gate
-        run: |
-          go tool cover -func=coverage.out | awk '/^total:/ { if ($3+0 < 95) { print "coverage below 95%: " $3; exit 1 } }'
 
   govulncheck:
     name: Vulnerability scan

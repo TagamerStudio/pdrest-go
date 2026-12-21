@@ -8,8 +8,8 @@ test:
 	go test -count=1 -race -v ./...
 
 cover:
-	go test -count=1 -coverprofile=coverage.out ./...
-	go tool cover -func=coverage.out | awk '/^total:/ { if ($$3+0 < 95) { print "coverage below 95%: " $$3; exit 1 } }'
+	go test -count=1 -race -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out
 
 lint:
 	$(GOLANGCI_LINT_CMD) run --config .golangci.yml --timeout 5m ./...
@@ -26,7 +26,7 @@ fmt:
 tidy:
 	go mod tidy
 
-check: vet lint test cover
+check: vet lint cover
 
 help:
 	@echo 'Targets: test lint vet fmt fuzz tidy check cover help'

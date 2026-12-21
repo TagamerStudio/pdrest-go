@@ -1,8 +1,10 @@
 // Package pdrest provides a typed HTTP client for the PalDefender REST API.
 //
-// Supports version, guilds, players, pals, items, techs, progression, bans,
-// kicks, broadcasts, alerts and item/pal grants via bearer-token
-// authentication. All request methods accept a context.Context.
+// The client covers version info, guilds, players, pals, items, techs,
+// progression, bans and IP bans, kicks, broadcasts, alerts, player messages,
+// item and pal grants, Pal and NPC summons, base camp deletion and
+// configuration reloads. Requests authenticate with a bearer token, and all
+// request methods accept a context.Context.
 package pdrest
 
 import (
@@ -58,9 +60,6 @@ func WithTimeout(timeout time.Duration) Option {
 	return func(c *Client) {
 		c.timeout = timeout
 		c.timeoutSet = true
-		if c.httpClient != nil {
-			c.httpClient.Timeout = timeout
-		}
 	}
 }
 
@@ -71,11 +70,11 @@ func WithOrigin(origin string) Option {
 	}
 }
 
-// WithHTTPClient injects a custom http.Client (used in tests). The injected
-// client's Timeout is preserved; a zero Timeout disables the default request
-// timeout unless WithTimeout is also set. Close becomes a no-op because the
-// injected client is owned by the caller. Keep a Timeout set, or cancel the
-// request contexts, unless the caller manages timeouts itself.
+// WithHTTPClient injects a custom http.Client. The injected client's Timeout
+// is preserved unless WithTimeout is also provided; a zero Timeout disables
+// the default request timeout. The client keeps the injected redirect and
+// proxy policy. Close becomes a no-op because the injected client is owned by
+// the caller.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *Client) {
 		c.httpClient = httpClient
@@ -84,11 +83,12 @@ func WithHTTPClient(httpClient *http.Client) Option {
 
 // NewClient creates a PalDefender client with a normalized base URL and bearer token.
 //
-// The base URL host must be an IP address or a valid DNS hostname with
-// RFC 1123 style labels (ASCII letters, digits, '-'); internal hostnames
-// with other characters, such as underscores, are rejected. The internal
-// HTTP client never follows redirects and ignores environment proxies;
-// inject a client via WithHTTPClient to customize that behavior.
+// The base URL must use http or https and must not include a path (other than
+// "/"), query string, fragment, or userinfo. Its host must be an IP address or
+// a valid DNS hostname with RFC 1123 style labels (ASCII letters, digits, '-');
+// internal hostnames with other characters, such as underscores, are rejected.
+// The internal HTTP client never follows redirects and ignores environment
+// proxies; inject a client via WithHTTPClient to customize that behavior.
 func NewClient(baseURL, bearerToken string, opts ...Option) (*Client, error) {
 	if baseURL == "" {
 		return nil, errors.New("base URL is required")
@@ -304,7 +304,7 @@ func (c *Client) GetGuild(ctx context.Context, guildID string) (*GuildDetail, er
 	return &result.Guild, nil
 }
 
-// GetPlayers returns the connected players.
+// GetPlayers returns the known players, both online and offline.
 func (c *Client) GetPlayers(ctx context.Context) (*PlayersResponse, error) {
 	var result PlayersResponse
 	if err := c.requestInto(ctx, http.MethodGet, "/players", nil, &result); err != nil {
@@ -313,7 +313,8 @@ func (c *Client) GetPlayers(ctx context.Context) (*PlayersResponse, error) {
 	return &result, nil
 }
 
-// GetPlayer returns the player identified by playerIdentifier.
+// GetPlayer returns the player identified by playerIdentifier, which may be a
+// UserId or PlayerUID.
 func (c *Client) GetPlayer(ctx context.Context, playerIdentifier string) (*PlayerInfo, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
@@ -326,7 +327,8 @@ func (c *Client) GetPlayer(ctx context.Context, playerIdentifier string) (*Playe
 	return &result.Player, nil
 }
 
-// GetPals returns the pals of the player identified by playerIdentifier.
+// GetPals returns the pals of the player identified by playerIdentifier, which
+// may be a UserId or PlayerUID.
 func (c *Client) GetPals(ctx context.Context, playerIdentifier string) (*PlayerPalsResponse, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
@@ -339,7 +341,8 @@ func (c *Client) GetPals(ctx context.Context, playerIdentifier string) (*PlayerP
 	return &result, nil
 }
 
-// GetItems returns the items of the player identified by playerIdentifier.
+// GetItems returns the items of the player identified by playerIdentifier,
+// which may be a UserId or PlayerUID.
 func (c *Client) GetItems(ctx context.Context, playerIdentifier string) (*PlayerItemsResponse, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
@@ -352,7 +355,8 @@ func (c *Client) GetItems(ctx context.Context, playerIdentifier string) (*Player
 	return &result, nil
 }
 
-// GetTechs returns the techs of the player identified by playerIdentifier.
+// GetTechs returns the techs of the player identified by playerIdentifier,
+// which may be a UserId or PlayerUID.
 func (c *Client) GetTechs(ctx context.Context, playerIdentifier string) (*PlayerTechsResponse, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
@@ -365,7 +369,8 @@ func (c *Client) GetTechs(ctx context.Context, playerIdentifier string) (*Player
 	return &result, nil
 }
 
-// GetProgression returns the progression of the player identified by playerIdentifier.
+// GetProgression returns the progression of the player identified by
+// playerIdentifier, which may be a UserId or PlayerUID.
 func (c *Client) GetProgression(ctx context.Context, playerIdentifier string) (*PlayerProgressionResponse, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
@@ -378,7 +383,8 @@ func (c *Client) GetProgression(ctx context.Context, playerIdentifier string) (*
 	return &result, nil
 }
 
-// GiveItems grants items to the player identified by playerIdentifier.
+// GiveItems grants items to the player identified by playerIdentifier, which
+// may be a UserId or PlayerUID.
 func (c *Client) GiveItems(ctx context.Context, playerIdentifier string, items ...GiveItem) (*GrantResult, error) {
 	if err := validateItems(items); err != nil {
 		return nil, err
@@ -390,7 +396,8 @@ func (c *Client) GiveItems(ctx context.Context, playerIdentifier string, items .
 	return c.doPost(ctx, fmt.Sprintf("/give/items/%s", part), map[string]any{"Items": items})
 }
 
-// GivePals grants pals to the player identified by playerIdentifier.
+// GivePals grants pals to the player identified by playerIdentifier, which may
+// be a UserId or PlayerUID.
 func (c *Client) GivePals(ctx context.Context, playerIdentifier string, pals ...GivePal) (*GrantResult, error) {
 	if err := validatePals(pals); err != nil {
 		return nil, err
@@ -402,7 +409,8 @@ func (c *Client) GivePals(ctx context.Context, playerIdentifier string, pals ...
 	return c.doPost(ctx, fmt.Sprintf("/give/pals/%s", part), map[string]any{"Pals": pals})
 }
 
-// GivePalTemplates grants pal templates to the player identified by playerIdentifier.
+// GivePalTemplates grants pal templates to the player identified by
+// playerIdentifier, which may be a UserId or PlayerUID.
 func (c *Client) GivePalTemplates(ctx context.Context, playerIdentifier string, templates ...string) (*GrantResult, error) {
 	if err := validateTemplates(templates); err != nil {
 		return nil, err
@@ -414,8 +422,9 @@ func (c *Client) GivePalTemplates(ctx context.Context, playerIdentifier string, 
 	return c.doPost(ctx, fmt.Sprintf("/give/paltemplate/%s", part), map[string]any{"PalTemplates": templates})
 }
 
-// GivePalEggs grants pal eggs to the player identified by playerIdentifier.
-// Exactly one of PalID or PalTemplate must be set on each egg.
+// GivePalEggs grants pal eggs to the player identified by playerIdentifier,
+// which may be a UserId or PlayerUID. Exactly one of PalID or PalTemplate must
+// be set on each egg.
 func (c *Client) GivePalEggs(ctx context.Context, playerIdentifier string, palEggs ...GivePalEgg) (*GrantResult, error) {
 	if err := validatePalEggs(palEggs); err != nil {
 		return nil, err
@@ -427,7 +436,8 @@ func (c *Client) GivePalEggs(ctx context.Context, playerIdentifier string, palEg
 	return c.doPost(ctx, fmt.Sprintf("/give/paleggs/%s", part), map[string]any{"PalEggs": palEggs})
 }
 
-// GiveProgression grants progression (exp, relics, and tech points) to a player.
+// GiveProgression grants progression (exp, relics, and tech points) to the
+// player identified by playerIdentifier, which may be a UserId or PlayerUID.
 func (c *Client) GiveProgression(ctx context.Context, playerIdentifier string, request GiveProgressionRequest) (*GrantResult, error) {
 	if err := validateProgressionRequest(request); err != nil {
 		return nil, err
@@ -439,7 +449,8 @@ func (c *Client) GiveProgression(ctx context.Context, playerIdentifier string, r
 	return c.doPost(ctx, fmt.Sprintf("/give/progression/%s", part), request)
 }
 
-// LearnTech unlocks technologies for the player identified by playerIdentifier.
+// LearnTech unlocks technologies for the player identified by playerIdentifier,
+// which may be a UserId or PlayerUID.
 func (c *Client) LearnTech(ctx context.Context, playerIdentifier string, technology ...string) (*LearnTechResponse, error) {
 	payload, err := technologyPayload(technology)
 	if err != nil {
@@ -456,7 +467,8 @@ func (c *Client) LearnTech(ctx context.Context, playerIdentifier string, technol
 	return &result, nil
 }
 
-// ForgetTech removes technologies from the player identified by playerIdentifier.
+// ForgetTech removes technologies from the player identified by
+// playerIdentifier, which may be a UserId or PlayerUID.
 func (c *Client) ForgetTech(ctx context.Context, playerIdentifier string, technology ...string) (*ForgetTechResponse, error) {
 	payload, err := technologyPayload(technology)
 	if err != nil {
@@ -473,7 +485,8 @@ func (c *Client) ForgetTech(ctx context.Context, playerIdentifier string, techno
 	return &result, nil
 }
 
-// DeleteBase deletes the base camp identified by baseCampIdentifier.
+// DeleteBase deletes the base camp identified by baseCampIdentifier, which must
+// be a base camp GUID.
 func (c *Client) DeleteBase(ctx context.Context, baseCampIdentifier string) (*DeleteBaseResponse, error) {
 	if !baseCampIDPattern.MatchString(baseCampIdentifier) {
 		return nil, errors.New("base camp identifier must be a GUID")
@@ -523,7 +536,9 @@ func (c *Client) SummonNPC(ctx context.Context, request *SummonNPCRequest) (*Sum
 	return &result, nil
 }
 
-// Ban bans the player or IP identified by playerIdentifier; ip selects between the two.
+// Ban bans the player or IP identified by playerIdentifier; ip selects between
+// the two. playerIdentifier may be a UserId or PlayerUID. An empty reason is
+// omitted from the request body.
 func (c *Client) Ban(ctx context.Context, playerIdentifier, reason string, ip bool) (*BanResponse, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
@@ -537,7 +552,8 @@ func (c *Client) Ban(ctx context.Context, playerIdentifier, reason string, ip bo
 	return &result, nil
 }
 
-// Unban unbans the user identified by userID.
+// Unban unbans the user identified by userID, which must be a UserId rather
+// than a PlayerUID. An empty reason is omitted from the request body.
 func (c *Client) Unban(ctx context.Context, userID, reason string) (*UnbanResponse, error) {
 	part, err := c.pathPart("user id", userID)
 	if err != nil {
@@ -551,7 +567,8 @@ func (c *Client) Unban(ctx context.Context, userID, reason string) (*UnbanRespon
 	return &result, nil
 }
 
-// BanIP bans the given IP address.
+// BanIP bans the given IP address. A nil request sends an empty JSON object,
+// and an empty reason is omitted from the request body.
 func (c *Client) BanIP(ctx context.Context, ip string, request *BanIPRequest) (*BanIPResponse, error) {
 	var payload any
 	if request != nil {
@@ -570,7 +587,8 @@ func (c *Client) BanIP(ctx context.Context, ip string, request *BanIPRequest) (*
 	return &result, nil
 }
 
-// UnbanIP unbans the given IP address.
+// UnbanIP unbans the given IP address. A nil request sends an empty JSON
+// object, and an empty reason is omitted from the request body.
 func (c *Client) UnbanIP(ctx context.Context, ip string, request *UnbanIPRequest) (*UnbanIPResponse, error) {
 	var payload any
 	if request != nil {
@@ -589,7 +607,8 @@ func (c *Client) UnbanIP(ctx context.Context, ip string, request *UnbanIPRequest
 	return &result, nil
 }
 
-// Kick kicks the player identified by playerIdentifier with a reason.
+// Kick kicks the player identified by playerIdentifier, which may be a UserId
+// or PlayerUID. An empty reason is omitted from the request body.
 func (c *Client) Kick(ctx context.Context, playerIdentifier, reason string) (*KickResponse, error) {
 	part, err := c.pathPart("player identifier", playerIdentifier)
 	if err != nil {
@@ -638,7 +657,9 @@ func (c *Client) ReloadConfig(ctx context.Context) (*ReloadConfigResponse, error
 	return &result, nil
 }
 
-// SendPlayerMessage sends a direct message to a player.
+// SendPlayerMessage sends a direct message to one player (UserID) or multiple
+// players (UserIDs); exactly one of the two must be set. SendType selects the
+// message channel.
 func (c *Client) SendPlayerMessage(ctx context.Context, request *SendPlayerMessageRequest) (*SendPlayerMessageResponse, error) {
 	var result SendPlayerMessageResponse
 	if request == nil {
@@ -677,7 +698,10 @@ func (c *Client) SendPlayerMessage(ctx context.Context, request *SendPlayerMessa
 // baseCampIDPattern matches the GUID format required for base camp identifiers.
 var baseCampIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// GetBanlist returns the ban list, optionally filtered.
+// GetBanlist returns the ban list, optionally filtered by query parameters.
+// Supported filter keys are active ("true", "false", or "1"), entryType,
+// userId, ip (or userIP), issuerType, issuerName, issuerIP, reason, and q for
+// general text search.
 func (c *Client) GetBanlist(ctx context.Context, filters map[string]string) (*BanlistResponse, error) {
 	path := "/banlist"
 	if len(filters) > 0 {
